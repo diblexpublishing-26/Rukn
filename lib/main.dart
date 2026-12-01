@@ -56,7 +56,7 @@ class RuknLuxuryApp extends StatelessWidget {
         );
 
         return MaterialApp(
-          title: 'رُكْن',
+          title: 'رُكن',
           debugShowCheckedModeBanner: false,
           locale: const Locale('ar', 'SA'),
           supportedLocales: const [

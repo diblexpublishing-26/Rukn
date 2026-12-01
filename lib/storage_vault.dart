@@ -89,6 +89,8 @@ class StorageVaultController extends ChangeNotifier {
   String? _customFolderPath;
   String? _linkedFolderName;
   bool _folderPromptDismissed = false;
+  bool _folderSetupDone = false;
+  String? _lastPickerError;
   final Map<String, String> _treeDocUris = {};
   Map<String, String> _categoryMap = {};
   bool _isLoading = true;
@@ -110,8 +112,9 @@ class StorageVaultController extends ChangeNotifier {
     }
     return p.basename(_customFolderPath!);
   }
-  bool get shouldShowInitialFolderPrompt =>
-      !hasLinkedCustomFolder && (!_folderPromptDismissed || _notes.isEmpty);
+  bool get shouldShowInitialFolderPrompt => false;
+  bool get needsInitialFolderSetup => !_folderSetupDone && !hasLinkedCustomFolder;
+  String? get lastPickerError => _lastPickerError;
 
   Future<void> initializeVault() async {
     _isLoading = true;
@@ -121,6 +124,9 @@ class StorageVaultController extends ChangeNotifier {
     _customFolderPath = prefs.getString('rukn_custom_folder_path');
     _linkedFolderName = prefs.getString('rukn_custom_folder_name');
     _folderPromptDismissed = prefs.getBool('rukn_folder_prompt_dismissed') ?? false;
+    final legacyWelcomed = prefs.getBool('rukn_welcome_created') ?? false;
+    final setupFlag = prefs.getBool('rukn_folder_setup_done_v2') ?? false;
+
     final appDocDir = await getApplicationDocumentsDirectory();
     if (_customFolderPath != null &&
         !_customFolderPath!.startsWith('content://') &&
@@ -147,17 +153,19 @@ class StorageVaultController extends ChangeNotifier {
     await _recoverEmergencyDraftIfAny();
     await refreshNotes();
 
-    if (_notes.isEmpty && !hasLinkedCustomFolder) {
-      final prefs = await SharedPreferences.getInstance();
-      final welcomed = prefs.getBool('rukn_welcome_created') ?? false;
-      if (!welcomed) {
-        await createNewNote(
-          title: 'مرحباً بك في رُكْن',
-          initialContent:
-              'بسم الله الرحمن الرحيم\n\nأهلاً بك في تطبيق "رُكْن" — مفكرتك العربية الفاخرة وملاذك الآمن لتدوين الأفكار، الالتزامات، والخواطر.\n\n• جميع ملاحظاتك تُحفظ مباشرة بصيغة نصية صافية (TXT).\n• يمكنك تثبيت الملفات المهمة أو قفلها برمز سري.\n• خزنة النسخ الآمنة تحفظ لك نسخك السابقة دون حدود.',
-        );
-        await prefs.setBool('rukn_welcome_created', true);
+    // إذا كان المستخدم قديماً ويُحدّث التطبيق: نتجاوز شاشة الإعداد الأولي ولا نضيف الملفات الترحيبية مجدداً
+    final bool isExistingUserUpgrade =
+        legacyWelcomed || _folderPromptDismissed || hasLinkedCustomFolder || _notes.isNotEmpty;
+    if (isExistingUserUpgrade) {
+      _folderSetupDone = true;
+      if (!setupFlag) {
+        await prefs.setBool('rukn_folder_setup_done_v2', true);
       }
+      if (!(prefs.getBool('rukn_starter_v2_seeded') ?? false)) {
+        await prefs.setBool('rukn_starter_v2_seeded', true);
+      }
+    } else {
+      _folderSetupDone = setupFlag;
     }
 
     _isLoading = false;
@@ -195,10 +203,68 @@ class StorageVaultController extends ChangeNotifier {
   }
 
   Future<void> dismissInitialFolderPrompt() async {
-    _folderPromptDismissed = true;
+    await completeSetupWithInternalDefault();
+  }
+
+  Future<void> completeSetupWithInternalDefault() async {
     final prefs = await SharedPreferences.getInstance();
+    _folderSetupDone = true;
+    _folderPromptDismissed = true;
+    await prefs.setBool('rukn_folder_setup_done_v2', true);
     await prefs.setBool('rukn_folder_prompt_dismissed', true);
+    await _seedStarterFilesIfFreshInstall();
     notifyListeners();
+  }
+
+  Future<void> _seedStarterFilesIfFreshInstall() async {
+    final prefs = await SharedPreferences.getInstance();
+    final bool legacyWelcomed = prefs.getBool('rukn_welcome_created') ?? false;
+    final bool alreadySeeded = prefs.getBool('rukn_starter_v2_seeded') ?? false;
+    if (legacyWelcomed || alreadySeeded) return;
+
+    await prefs.setBool('rukn_starter_v2_seeded', true);
+    await prefs.setBool('rukn_welcome_created', true);
+
+    const guideTitle = 'دليل استخدام رُكن';
+    const guideBody =
+        'بسم الله الرحمن الرحيم\n\n'
+        'أهلاً بك في «رُكن» — مفكرتك العربية اليومية لحفظ الملاحظات وقوائم المهام والملفات النصية (.txt) بكل هدوء وأمان.\n\n'
+        'أهم المزايا بين يديك:\n'
+        '• الحفظ التلقائي الفوري: كل حرف تكتبه يُحفظ مباشرة في ملف .txt، ولو انطفأ الجهاز فجأة تُسترد آخر كتاباتك عند التشغيل.\n'
+        '• وضع القراءة المريح والتحرير: عند فتح المذكرة تظهر للقراءة الهادئة؛ ولمس زر التعديل أو الضغط على النص ينقلك للكتابة.\n'
+        '• قوائم المهام والمشتريات: أنشئ قائمة جديدة أو حوّل أي مذكرة إلى قائمة تفاعلية مع شطب المنجز بلمسة واحدة.\n'
+        '• المتابعة التلقائية في القوائم: عند كتابة بند في تعداد نقطي أو رقمي أو مربع مهمة والضغط على Enter يظهر السطر التالي تلقائياً.\n'
+        '• البحث الذكي: ابحث في العناوين والمحتوى بدون التقيّد بالهمزات أو التشكيل أو التاء المربوطة.\n'
+        '• أدوات المحرر المفيدة: جمع الأرقام تلقائياً، التنسيق، التوقيع، إدراج التاريخ الهجري والميلادي، وتصدير بطاقة مشاركة أنيقة (PNG)؛ ويمكنك إظهار أدوات إضافية مثل التعداد الرقمي من الإعدادات.\n'
+        '• واجهة بسيطة أو احترافية: بدّل بينهما متى شئت من أول قسم في الإعدادات (المظهر والخطوط).\n'
+        '• مجلد الملفات والنسخ الآمنة: يمكنك تبديل مجلد .txt من آخر الإعدادات، واستعادة أي نسخة سابقة من خزنة النسخ الآمنة أو تصدير كل ملفاتك في ملف ZIP واحد.';
+
+    const shoppingTitle = 'قائمة المشتريات الأسبوعية';
+    const shoppingBody =
+        '☐ أرز بسمتي (عيش)\n'
+        '☐ قهوة عربية وهيل وزعفران\n'
+        '☐ تمر خلاص أو سكري\n'
+        '☐ حليب طازج ولبن\n'
+        '☐ خبز بر وتوست\n'
+        '☐ دجاج مبرد ولحم طازج\n'
+        '☐ مياه شرب وخضار وفواكه طازجة';
+
+    if (!_notes.any((n) => n.title.trim() == guideTitle)) {
+      await createNewNote(
+        title: guideTitle,
+        initialContent: guideBody,
+        category: 'خاص',
+        isPinned: true,
+      );
+    }
+    if (!_notes.any((n) => n.title.trim() == shoppingTitle)) {
+      await createNewNote(
+        title: shoppingTitle,
+        initialContent: shoppingBody,
+        category: 'مقاضي ومهام',
+        isChecklist: true,
+      );
+    }
   }
 
   Future<void> refreshNotes() async {
@@ -282,6 +348,8 @@ class StorageVaultController extends ChangeNotifier {
     required String title,
     String initialContent = '',
     String category = '',
+    bool isPinned = false,
+    bool isChecklist = false,
   }) async {
     String baseTitle = _sanitizeTitle(title);
     String finalTitle = baseTitle;
@@ -312,8 +380,23 @@ class StorageVaultController extends ChangeNotifier {
       await file.writeAsString(initialContent, encoding: utf8, flush: true);
     }
 
-    if (category.isNotEmpty && category != 'الكل' && category != 'المثبتة') {
+    bool metaChanged = false;
+    if (category.isNotEmpty &&
+        category != 'الكل' &&
+        category != 'المثبتة' &&
+        category != 'قوائم المهام') {
       _categoryMap[finalTitle] = category;
+      metaChanged = true;
+    }
+    if (isPinned) {
+      _pinnedTitles.add(finalTitle);
+      metaChanged = true;
+    }
+    if (isChecklist) {
+      _checklistTitles.add(finalTitle);
+      metaChanged = true;
+    }
+    if (metaChanged) {
       await _saveMetadata();
     }
 
@@ -326,9 +409,9 @@ class StorageVaultController extends ChangeNotifier {
   }
 
   // ===========================================================================
-  // تحرير ملف خارجي في مكانه ("فتح باستخدام رُكْن")
+  // تحرير ملف خارجي في مكانه ("فتح باستخدام رُكن")
   // يُحفظ كل تعديل في الملف الأصلي نفسه عبر الـ URI الذي سلّمه النظام.
-  // نسخة العمل المؤقتة داخل ذاكرة التطبيق المؤقتة وليست ضمن مفكرات رُكْن.
+  // نسخة العمل المؤقتة داخل ذاكرة التطبيق المؤقتة وليست ضمن مفكرات رُكن.
   // ===========================================================================
   final Map<String, String> _externalUris = {};
   final Set<String> _externalReadOnly = {};
@@ -375,7 +458,7 @@ class StorageVaultController extends ChangeNotifier {
     return false;
   }
 
-  /// حفظ نسخة مستقلة في مفكرات رُكْن (خيار صريح من المستخدم فقط).
+  /// حفظ نسخة مستقلة في مفكرات رُكن (خيار صريح من المستخدم فقط).
   Future<RuknNoteFile?> saveExternalAsCopy(RuknNoteFile note, String content) {
     return createNewNote(title: note.title, initialContent: content);
   }
@@ -605,13 +688,25 @@ class StorageVaultController extends ChangeNotifier {
   }
 
   Future<String?> pickAndLinkCustomFolder() async {
+    _lastPickerError = null;
     try {
       final picked = await _nativeChannel.invokeMethod<String>('pickFolderPath');
       if (picked != null && picked.trim().isNotEmpty) {
         await setCustomNotesFolder(picked);
+        final prefs = await SharedPreferences.getInstance();
+        _folderSetupDone = true;
+        _folderPromptDismissed = true;
+        await prefs.setBool('rukn_folder_setup_done_v2', true);
+        await prefs.setBool('rukn_folder_prompt_dismissed', true);
+        await _seedStarterFilesIfFreshInstall();
+        notifyListeners();
         return linkedFolderDisplayName;
       }
-    } catch (_) {}
+    } on PlatformException catch (e) {
+      _lastPickerError = e.message ?? 'تعذر فتح منتقي المجلدات في هذا الجهاز';
+    } catch (e) {
+      _lastPickerError = 'تعذر الوصول إلى منتقي المجلدات ($e)';
+    }
     return null;
   }
 
@@ -873,7 +968,7 @@ class StorageVaultController extends ChangeNotifier {
             mimeType: 'application/zip',
           ),
         ],
-        text: 'نسخة احتياطية شاملة من تطبيق رُكْن',
+        text: 'نسخة احتياطية شاملة من تطبيق رُكن',
       );
     }
 

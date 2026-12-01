@@ -31,13 +31,14 @@ class _HomeScreenState extends State<HomeScreen> {
   String _searchQuery = '';
   String _selectedCategory = 'الكل';
   bool _isExportingZip = false;
+  bool _isPickingInitialFolder = false;
 
   AppSettingsController get s => widget.settings;
   StorageVaultController get v => widget.vault;
 
   static const MethodChannel _externalBridge = MethodChannel('com.rukn.app/native');
 
-  // فتح ملف نصي خارجي ("فتح باستخدام رُكْن") وتحريره في مكانه الأصلي.
+  // فتح ملف نصي خارجي ("فتح باستخدام رُكن") وتحريره في مكانه الأصلي.
   Future<void> _openExternalFile(Map<dynamic, dynamic>? data) async {
     if (data == null || !mounted) return;
     final error = data['error'] as String?;
@@ -871,7 +872,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ===========================================================================
-  // تعديل الترويسة الشخصية (رُكْن فقط + الاسم والترحيب)
+  // تعديل الاسم والترحيب (رُكن فقط + الاسم والترحيب)
   // ===========================================================================
   Future<void> _showPersonalHeaderModal() async {
     final nameCtrl = TextEditingController(text: s.userName);
@@ -898,7 +899,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'تخصيص ترويسة رُكْن',
+                      'تخصيص الاسم والترحيب',
                       style: TextStyle(
                         fontFamily: s.fontFamily,
                         fontSize: 17,
@@ -917,7 +918,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'الاسم أو اللقب بجانب رُكْن (اتركه فارغاً لـ "رُكْن خاص")',
+                    labelText: 'الاسم الظاهر بجانب «رُكن» (اتركه فارغاً ليظهر: رُكن خاص)',
                     hintText: 'مثال: أبو فهد / سارة',
                     filled: true,
                     fillColor: s.bgColor,
@@ -934,7 +935,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: s.textMainColor,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'عبارة الترحيب أسفل العنوان',
+                    labelText: 'العبارة الترحيبية أسفل الاسم',
                     filled: true,
                     fillColor: s.bgColor,
                     border: OutlineInputBorder(
@@ -951,7 +952,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   decoration: InputDecoration(
                     labelText: 'التوقيع الشخصي على بطاقات المشاركة',
-                    hintText: 'مثال: من رُكْن أبو فهد',
+                    hintText: 'مثال: بقلم أبو عبدالله بن محمد...',
                     filled: true,
                     fillColor: s.bgColor,
                     border: OutlineInputBorder(
@@ -1683,7 +1684,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 10),
             Text(
-              'هل أنت متأكد من حذف "${note.title}"؟\nسيقوم رُكْن بحفظ نسخة احتياطية صامتة في الخزنة الآمنة قبل الحذف.',
+              'هل أنت متأكد من حذف "${note.title}"؟\nسيقوم رُكن بحفظ نسخة احتياطية صامتة في الخزنة الآمنة قبل الحذف.',
               style: TextStyle(
                 fontFamily: s.fontFamily,
                 fontSize: 13.5,
@@ -1836,7 +1837,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (v.isLoading) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: s.bgColor,
+          body: Center(
+            child: CircularProgressIndicator(color: s.accentColor),
+          ),
+        ),
+      );
+    }
+
+    if (v.needsInitialFolderSetup) {
+      return _buildPreHomeFolderSetupScreen();
+    }
+
     final filteredNotes = _getFilteredNotes();
+    if (s.isSimpleUi) {
+      return _buildSimpleHome(filteredNotes);
+    }
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -1844,7 +1864,7 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: s.bgColor,
         body: Column(
           children: [
-            // 1. الهيدر الملكي الفاخر (يقتصر على مسمى رُكْن)
+            // 1. الهيدر الملكي الفاخر (يقتصر على مسمى رُكن)
             _buildLuxuryHeader(),
 
             // 2. شريط البحث + زر الإنشاء السريع
@@ -1949,7 +1969,6 @@ class _HomeScreenState extends State<HomeScreen> {
             // 3. شريط المجلدات الأفقي (نصوص صافية بدون إيموجي + قابل للتعديل والإضافة والحذف)
             _buildCategoriesBar(),
 
-            if (v.shouldShowInitialFolderPrompt) _buildInitialFolderBanner(),
 
             const SizedBox(height: 6),
 
@@ -2125,128 +2144,551 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildInitialFolderBanner() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: s.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: s.accentColor.withOpacity(0.55),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(s.isDarkMode ? 0.18 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: s.primaryColor.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  Icons.folder_open_rounded,
-                  color: s.accentInkColor,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
+  Widget _buildPreHomeFolderSetupScreen() {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: s.paperColor,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Center(
+                      child: Container(
+                        width: 74,
+                        height: 74,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [s.primaryColor, s.primaryDarkColor],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          border: Border.all(color: s.accentColor, width: 1.6),
+                          boxShadow: [
+                            BoxShadow(
+                              color: s.primaryColor.withOpacity(0.22),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          Icons.auto_stories_rounded,
+                          color: s.accentColor,
+                          size: 34,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
                     Text(
-                      'ربط مجلد ملفاتك النصية (.txt)',
+                      'أهلاً بك في رُكن',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: s.fontFamily,
-                        fontSize: 13.5,
+                        fontSize: 25,
                         fontWeight: FontWeight.w800,
                         color: s.textMainColor,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 10),
                     Text(
-                      'اختر المجلد الذي يحوي ملفاتك لتظهر وتُعدّل مباشرة في مسارها، أو تخطَّ هذا الخيار وبدّله لاحقاً من آخر الإعدادات.',
+                      'اختر مكان حفظ ملفاتك النصية (.txt) قبل الانتقال إلى المفكرة:',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: s.fontFamily,
-                        fontSize: 11.5,
-                        height: 1.4,
+                        fontSize: 14,
+                        height: 1.6,
+                        color: s.textSubColor,
+                      ),
+                    ),
+                    const SizedBox(height: 30),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: s.primaryColor,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 56),
+                        elevation: 2,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: s.accentColor.withOpacity(0.55)),
+                        ),
+                      ),
+                      onPressed: _isPickingInitialFolder
+                          ? null
+                          : () async {
+                              setState(() => _isPickingInitialFolder = true);
+                              try {
+                                final folderName = await v.pickAndLinkCustomFolder();
+                                if (!mounted) return;
+                                if (folderName != null) {
+                                  showRuknToast(
+                                    context,
+                                    s,
+                                    'تم ربط مجلد «$folderName» (${v.notes.length} ملف .txt)',
+                                  );
+                                } else if (v.lastPickerError != null) {
+                                  showRuknToast(
+                                    context,
+                                    s,
+                                    v.lastPickerError!,
+                                    isError: true,
+                                  );
+                                } else {
+                                  showRuknToast(
+                                    context,
+                                    s,
+                                    'لم يتم اختيار أي مجلد',
+                                  );
+                                }
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _isPickingInitialFolder = false);
+                                }
+                              }
+                            },
+                      icon: _isPickingInitialFolder
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Icon(
+                              Icons.folder_open_rounded,
+                              color: s.accentColor,
+                              size: 22,
+                            ),
+                      label: Text(
+                        _isPickingInitialFolder
+                            ? 'جارٍ فتح المجلدات...'
+                            : 'اختيار مجلد يحتوي على ملفات نصية (.txt)',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: s.fontFamily,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      'لفتح وتعديل ملفاتك الحالية مباشرة في مكانها',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: s.fontFamily,
+                        fontSize: 12,
+                        color: s.textSubColor,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: s.cardColor,
+                        foregroundColor: s.textMainColor,
+                        minimumSize: const Size(double.infinity, 54),
+                        side: BorderSide(color: s.borderColor, width: 1.3),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: _isPickingInitialFolder
+                          ? null
+                          : () async {
+                              await v.completeSetupWithInternalDefault();
+                            },
+                      icon: Icon(
+                        Icons.create_new_folder_outlined,
+                        color: s.primaryInkColor,
+                        size: 21,
+                      ),
+                      label: Text(
+                        'إنشاء مجلد داخلي جديد للمفكرة (Rukn_Notes)',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: s.fontFamily,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: s.textMainColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      'ينشئ مجلداً خاصاً داخل ذاكرة الجهاز، ويمكنك تغييره لاحقاً من أسفل الإعدادات',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: s.fontFamily,
+                        fontSize: 12,
                         color: s.textSubColor,
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 10),
-          Row(
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSimpleHome(List<RuknNoteFile> filteredNotes) {
+    final List<String> allTabs = [
+      'الكل',
+      'المثبتة',
+      'قوائم المهام',
+      ...s.customCategories,
+    ];
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: s.paperColor,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: s.primaryColor,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(11),
+              // رأس هادئ بدون زحمة الصناديق
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (s.showHijriDateInHeader) ...[
+                      Text(
+                        SmartArabicEngine.getHeaderDateString(),
+                        style: TextStyle(
+                          fontFamily: s.fontFamily,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: s.accentInkTextColor,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                    Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: _showPersonalHeaderModal,
+                            child: Text(
+                              s.fullHeaderTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: s.fontFamily,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: s.textMainColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: s.isDarkMode ? 'الوضع النهاري' : 'الوضع الليلي',
+                          onPressed: () => s.setDarkMode(!s.isDarkMode),
+                          icon: Icon(
+                            s.isDarkMode
+                                ? Icons.light_mode_outlined
+                                : Icons.dark_mode_outlined,
+                            color: s.textSubColor,
+                            size: 21,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        RuknSpringButton(
+                          onTap: _showCreateNoteDialog,
+                          child: Container(
+                            height: 38,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: s.primaryColor,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.add_rounded,
+                                  color: s.accentColor,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'جديد',
+                                  style: TextStyle(
+                                    fontFamily: s.fontFamily,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                  ],
+                ),
+              ),
+              Container(
+                height: 1.1,
+                margin: const EdgeInsets.symmetric(horizontal: 20),
+                color: s.accentColor.withOpacity(0.45),
+              ),
+
+              // بحث هادئ بدون حواف ثقيلة
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                child: TextField(
+                  controller: _searchController,
+                  style: TextStyle(
+                    fontFamily: s.fontFamily,
+                    fontSize: 14,
+                    color: s.textMainColor,
                   ),
-                  icon: Icon(
-                    Icons.create_new_folder_outlined,
-                    size: 17,
-                    color: s.accentColor,
-                  ),
-                  label: Text(
-                    'اختيار مجلد (.txt)',
-                    style: TextStyle(
+                  decoration: InputDecoration(
+                    hintText: 'ابحث في مذكراتك بهدوء...',
+                    hintStyle: TextStyle(
                       fontFamily: s.fontFamily,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                      color: s.textSubColor,
                     ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: s.textSubColor,
+                      size: 19,
+                    ),
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 36,
+                    ),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: s.textSubColor,
+                            ),
+                            onPressed: () => _searchController.clear(),
+                          )
+                        : null,
+                    border: UnderlineInputBorder(
+                      borderSide: BorderSide(color: s.borderColor),
+                    ),
+                    enabledBorder: UnderlineInputBorder(
+                      borderSide: BorderSide(color: s.borderColor),
+                    ),
+                    focusedBorder: UnderlineInputBorder(
+                      borderSide: BorderSide(color: s.accentInkColor, width: 1.3),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 11),
                   ),
-                  onPressed: () async {
-                    final folderName = await v.pickAndLinkCustomFolder();
-                    if (!mounted) return;
-                    if (folderName != null) {
-                      showRuknToast(
-                        context,
-                        s,
-                        'تم ربط مجلد «$folderName» (${v.notes.length} ملف .txt)',
+                ),
+              ),
+
+              // شريط تبويب خطي خفيف للأقسام والمجلدات
+              SizedBox(
+                height: 42 * s.uiTextScale,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  itemCount: allTabs.length + 1,
+                  separatorBuilder: (_, __) => const SizedBox(width: 18),
+                  itemBuilder: (_, idx) {
+                    if (idx == allTabs.length) {
+                      return GestureDetector(
+                        onTap: () {
+                          RuknHaptics.light();
+                          _showManageFoldersModal();
+                        },
+                        child: Container(
+                          alignment: Alignment.center,
+                          child: Text(
+                            '+ ترتيب',
+                            style: TextStyle(
+                              fontFamily: s.fontFamily,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: s.accentInkTextColor,
+                            ),
+                          ),
+                        ),
                       );
                     }
+                    final tab = allTabs[idx];
+                    final selected = _selectedCategory == tab;
+                    return GestureDetector(
+                      onTap: () {
+                        RuknHaptics.selection();
+                        setState(() => _selectedCategory = tab);
+                      },
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: selected
+                                  ? s.accentInkColor
+                                  : Colors.transparent,
+                              width: 2.0,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          tab,
+                          style: TextStyle(
+                            fontFamily: s.fontFamily,
+                            fontSize: 13,
+                            fontWeight:
+                                selected ? FontWeight.w800 : FontWeight.w600,
+                            color: selected
+                                ? s.primaryInkColor
+                                : s.textSubColor,
+                          ),
+                        ),
+                      ),
+                    );
                   },
                 ),
               ),
-              const SizedBox(width: 8),
-              TextButton(
-                onPressed: () async {
-                  await v.dismissInitialFolderPrompt();
-                },
-                child: Text(
-                  'استخدام الافتراضي',
-                  style: TextStyle(
-                    fontFamily: s.fontFamily,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: s.textSubColor,
-                  ),
-                ),
+              Divider(height: 1, color: s.borderColor),
+
+              // قائمة السطور الهادئة بمسافات مريحة وفواصل دقيقة
+              Expanded(
+                child: filteredNotes.isEmpty
+                    ? _buildEmptyState()
+                    : ListView.separated(
+                        padding: const EdgeInsets.only(top: 4, bottom: 24),
+                        itemCount: filteredNotes.length,
+                        separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          indent: 20,
+                          endIndent: 20,
+                          color: s.borderColor,
+                        ),
+                        itemBuilder: (_, idx) =>
+                            _buildSimpleNoteRow(filteredNotes[idx]),
+                      ),
               ),
+
+              // الشريط السفلي البسيط
+              _buildBottomActionBar(),
             ],
           ),
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSimpleNoteRow(RuknNoteFile note) {
+    final dateStr = DateFormat('yyyy/MM/dd').format(note.lastModified);
+    final snippet = _searchQuery.isNotEmpty
+        ? SmartArabicEngine.extractSearchSnippet(note.content, _searchQuery)
+        : (note.content.trim().isEmpty
+            ? 'صفحة فارغة جاهزة للكتابة...'
+            : note.content.trim().replaceAll('\n', ' '));
+
+    return InkWell(
+      onTap: () => _openNote(note),
+      onLongPress: () => _showFileOptionsMenu(note),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (note.isPinned) ...[
+                        Icon(
+                          Icons.push_pin_rounded,
+                          size: 14,
+                          color: s.accentInkColor,
+                        ),
+                        const SizedBox(width: 5),
+                      ],
+                      if (note.isChecklist) ...[
+                        Icon(
+                          Icons.checklist_rtl_rounded,
+                          size: 15,
+                          color: s.primaryInkColor,
+                        ),
+                        const SizedBox(width: 5),
+                      ],
+                      Expanded(
+                        child: Text(
+                          note.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: s.fontFamily,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: s.textMainColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    snippet,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: s.fontFamily,
+                      fontSize: 13,
+                      height: 1.5,
+                      color: s.textSubColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  dateStr,
+                  style: TextStyle(
+                    fontFamily: s.fontFamily,
+                    fontSize: 11,
+                    color: s.textSubColor.withOpacity(0.8),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _showFileOptionsMenu(note),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.more_vert_rounded,
+                      size: 19,
+                      color: s.textSubColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

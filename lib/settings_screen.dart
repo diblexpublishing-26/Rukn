@@ -21,6 +21,7 @@ class RuknSettingsScreen extends StatefulWidget {
 
 class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
   late TextEditingController _signatureCtrl;
+  bool _isPickingFolder = false;
 
   @override
   void initState() {
@@ -309,6 +310,57 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                         title: 'المظهر والخطوط',
                         icon: Icons.palette_outlined,
                         children: [
+                          // 0. واجهة البرنامج (بسيطة | احترافية)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'واجهة البرنامج',
+                                  style: TextStyle(
+                                    fontFamily: s.fontFamily,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: s.textMainColor,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: s.bgColor,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: s.borderColor),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _buildCompactModeChip(
+                                      s: s,
+                                      label: 'بسيطة',
+                                      selected: s.isSimpleUi,
+                                      onTap: () => s.setSimpleUi(true),
+                                    ),
+                                    _buildCompactModeChip(
+                                      s: s,
+                                      label: 'احترافية',
+                                      selected: !s.isSimpleUi,
+                                      onTap: () => s.setSimpleUi(false),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'البسيطة هادئة وخالية من الزحمة، والاحترافية تعرض التفاصيل والأزرار الكاملة.',
+                            style: TextStyle(
+                              fontFamily: s.fontFamily,
+                              fontSize: 11.5,
+                              color: s.textSubColor,
+                            ),
+                          ),
+                          const Divider(height: 18),
                           _buildDropdownRow(
                             s: s,
                             label: 'الثيم الملكي',
@@ -525,7 +577,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                           ),
                           RuknSlidingSwitchRow(
                             title: 'إظهار التاريخ الهجري والميلادي',
-                            subtitle: 'عرض شريط التاريخ في ترويسة الشاشة الرئيسية',
+                            subtitle: 'عرض التاريخ الهجري والميلادي أعلى الشاشة الرئيسية',
                             value: s.showHijriDateInHeader,
                             onChanged: (v) => s.setShowHijriDateInHeader(v),
                             settings: s,
@@ -535,7 +587,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
 
                       const SizedBox(height: 16),
 
-                      // 3. التوقيع الشخصي (نُقل من قسم تخصيص الترويسة المحذوف)
+                      // 3. التوقيع الشخصي
                       _buildSectionCard(
                         s: s,
                         title: 'التوقيع الشخصي',
@@ -545,7 +597,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                             s: s,
                             controller: _signatureCtrl,
                             label: 'نص التوقيع (يُدرج بضغطة زر في المحرر)',
-                            hint: 'كتبه: ...',
+                            hint: 'مثال: بقلم أبو عبدالله بن محمد...',
                           ),
                           const SizedBox(height: 12),
                           RuknSpringButton(
@@ -605,46 +657,74 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 12),
-                                RuknSpringButton(
-                                  onTap: () async {
-                                    final name = await v.pickAndLinkCustomFolder();
-                                    if (!mounted) return;
-                                    if (name != null) {
-                                      showRuknToast(
-                                        context,
-                                        s,
-                                        'تم ربط مجلد «$name» (${v.notes.length} ملف .txt)',
-                                      );
-                                    }
-                                  },
-                                  child: Container(
-                                    height: 44,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: s.primaryColor,
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: s.primaryColor,
+                                    foregroundColor: Colors.white,
+                                    minimumSize: const Size(double.infinity, 46),
+                                    elevation: 1,
+                                    shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
                                     ),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.create_new_folder_outlined,
-                                          color: s.accentColor,
-                                          size: 18,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          v.hasLinkedCustomFolder
-                                              ? 'تبديل مجلد الملفات (.txt)'
-                                              : 'اختيار مجلد ملفات (.txt)',
-                                          style: TextStyle(
-                                            fontFamily: s.fontFamily,
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w800,
+                                  ),
+                                  onPressed: _isPickingFolder
+                                      ? null
+                                      : () async {
+                                          RuknHaptics.light();
+                                          setState(() => _isPickingFolder = true);
+                                          try {
+                                            final name = await v.pickAndLinkCustomFolder();
+                                            if (!mounted) return;
+                                            if (name != null) {
+                                              showRuknToast(
+                                                context,
+                                                s,
+                                                'تم ربط مجلد «$name» (${v.notes.length} ملف .txt)',
+                                              );
+                                            } else if (v.lastPickerError != null) {
+                                              showRuknToast(
+                                                context,
+                                                s,
+                                                v.lastPickerError!,
+                                                isError: true,
+                                              );
+                                            } else {
+                                              showRuknToast(
+                                                context,
+                                                s,
+                                                'لم يتم اختيار أي مجلد',
+                                              );
+                                            }
+                                          } finally {
+                                            if (mounted) {
+                                              setState(() => _isPickingFolder = false);
+                                            }
+                                          }
+                                        },
+                                  icon: _isPickingFolder
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
                                             color: Colors.white,
                                           ),
+                                        )
+                                      : Icon(
+                                          Icons.create_new_folder_outlined,
+                                          color: s.accentColor,
+                                          size: 19,
                                         ),
-                                      ],
+                                  label: Text(
+                                    _isPickingFolder
+                                        ? 'جارٍ فتح المجلدات...'
+                                        : (v.hasLinkedCustomFolder
+                                            ? 'تبديل مجلد الملفات (.txt)'
+                                            : 'اختيار مجلد ملفات (.txt)'),
+                                    style: TextStyle(
+                                      fontFamily: s.fontFamily,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ),
@@ -695,7 +775,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                         icon: Icons.info_outline_rounded,
                         children: [
                           Text(
-                            'رُكْن — المفكرة العربية والمنظم اليومي الفاخر',
+                            'رُكن — المفكرة العربية والمنظم اليومي الفاخر',
                             style: TextStyle(
                               fontFamily: s.fontFamily,
                               fontSize: 14.5,
@@ -726,7 +806,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
     );
   }
 
-  // ترويسة واحدة أنيقة على اليمين فقط بدون تكرار على اليسار
+  // عنوان الشريط العلوي
   Widget _buildTopBar(AppSettingsController s) {
     return Container(
       padding: EdgeInsets.only(
@@ -780,7 +860,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
           ),
           const SizedBox(width: 14),
           Text(
-            'إعدادات رُكْن',
+            'إعدادات رُكن',
             style: TextStyle(
               fontFamily: s.fontFamily,
               fontSize: 19,

@@ -48,7 +48,7 @@ class RuknChecklistItem {
   bool get isDone => done;
 }
 
-/// المحرك العربي الذكي لتطبيق "رُكْن"
+/// المحرك العربي الذكي لتطبيق "رُكن"
 class SmartArabicEngine {
   /// التحقق مما إذا كان الحرف تشكيلاً أو تطويلاً (كشيدة) يجب تجاهله عند البحث
   static bool isIgnoredDiacriticOrTatweel(int codeUnit) {

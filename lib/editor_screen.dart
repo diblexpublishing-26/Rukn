@@ -248,7 +248,7 @@ class _EditorScreenState extends State<EditorScreen>
             ),
             const SizedBox(height: 10),
             Text(
-              'الملف مفتوح للقراءة فقط، أو سحب النظام إذن الكتابة عنه. تعديلاتك لم تُحفظ في الملف الأصلي. تستطيع حفظ نسخة في مفكرات رُكْن، والأصل يبقى كما هو.',
+              'الملف مفتوح للقراءة فقط، أو سحب النظام إذن الكتابة عنه. تعديلاتك لم تُحفظ في الملف الأصلي. تستطيع حفظ نسخة في مفكرات رُكن، والأصل يبقى كما هو.',
               style: TextStyle(
                 fontFamily: s.fontFamily,
                 fontSize: 13.5,
@@ -289,11 +289,11 @@ class _EditorScreenState extends State<EditorScreen>
                           widget.note, _textController.text);
                       if (ctx.mounted) Navigator.of(ctx).pop();
                       if (mounted) {
-                        showRuknToast(context, s, 'حُفظت نسخة في مفكرات رُكْن');
+                        showRuknToast(context, s, 'حُفظت نسخة في مفكرات رُكن');
                       }
                     },
                     child: Text(
-                      'حفظ نسخة في رُكْن',
+                      'حفظ نسخة في رُكن',
                       style: TextStyle(
                         fontFamily: s.fontFamily,
                         fontWeight: FontWeight.w800,
@@ -2048,7 +2048,7 @@ class _EditorScreenState extends State<EditorScreen>
         decoration: InputDecoration(
           contentPadding: const EdgeInsets.symmetric(vertical: 14),
           isCollapsed: false,
-          hintText: 'ابدأ الكتابة في رُكْنك الخاص...',
+          hintText: 'ابدأ الكتابة في رُكنك الخاص...',
           hintTextDirection: TextDirection.rtl,
           hintStyle: TextStyle(
             fontFamily: s.fontFamily,

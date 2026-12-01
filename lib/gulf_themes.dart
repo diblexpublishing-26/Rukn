@@ -452,6 +452,7 @@ class AppSettingsController extends ChangeNotifier {
   bool _showHijriDateInHeader = true;
   bool _keepScreenOn = true;
   bool _toolbarShowIconsOnly = false;
+  bool _isSimpleUi = true;
 
 
   List<String> _toolbarOrder =
@@ -471,8 +472,8 @@ class AppSettingsController extends ChangeNotifier {
   /// مجموع تكبير نصوص الواجهة (تكبير المستخدم × معايرة الخط).
   double get uiTextScale => _uiScale * fontOpticalScale;
 
-  // Fixed prefix "رُكْن" only as requested
-  String get titlePrefix => 'رُكْن';
+  // Fixed prefix "رُكن" only as requested
+  String get titlePrefix => 'رُكن';
   String get userName => _userName;
   String get headerSubtitle => _headerSubtitle;
   String get signatureText => _signatureText;
@@ -480,6 +481,7 @@ class AppSettingsController extends ChangeNotifier {
   bool get showHijriDateInHeader => _showHijriDateInHeader;
   bool get keepScreenOn => _keepScreenOn;
   bool get toolbarShowIconsOnly => _toolbarShowIconsOnly;
+  bool get isSimpleUi => _isSimpleUi;
 
 
   List<String> get customCategories => List.unmodifiable(_customCategories);
@@ -509,12 +511,12 @@ class AppSettingsController extends ChangeNotifier {
   String get fullHeaderTitle {
     final cleanName = _userName.trim();
     if (cleanName.isEmpty) {
-      return 'رُكْن خاص';
+      return 'رُكن خاص';
     }
-    if (cleanName.startsWith('رُكْن') || cleanName.startsWith('ركن')) {
+    if (cleanName.startsWith('رُكن') || cleanName.startsWith('ركن')) {
       return cleanName;
     }
-    return 'رُكْن $cleanName';
+    return 'رُكن $cleanName';
   }
 
   List<EditorToolDefinition> get orderedAllTools {
@@ -559,6 +561,7 @@ class AppSettingsController extends ChangeNotifier {
     _showHijriDateInHeader = prefs.getBool('rukn_show_hijri') ?? true;
     _keepScreenOn = prefs.getBool('rukn_keep_screen_on') ?? true;
     _toolbarShowIconsOnly = prefs.getBool('rukn_toolbar_icons_only') ?? false;
+    _isSimpleUi = prefs.getBool('rukn_simple_ui_mode') ?? true;
 
 
     final savedOrder = prefs.getStringList('rukn_toolbar_order');
@@ -687,6 +690,13 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('rukn_toolbar_icons_only', _toolbarShowIconsOnly);
+  }
+
+  Future<void> setSimpleUi(bool value) async {
+    _isSimpleUi = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('rukn_simple_ui_mode', _isSimpleUi);
   }
 
 
