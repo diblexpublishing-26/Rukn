@@ -1,0 +1,7 @@
+Rukn v2.4.0 - GitHub Actions Zero-Touch Build Package
+Copyright (c) 2026 Dr. Harith Rajab Mazwad (د. حارث رجب مزود)
+
+Included fixes in this release:
+1. .github/workflows/build.yml: Configured keystore signing password, Flutter 3.24.3, intl: any compatibility, and full lib/*.dart sync.
+2. pubspec.yaml: Updated intl to any to prevent version solving conflicts with flutter_localizations.
+3. lib/: Fixed cross-file symbols, smooth drag-and-drop, numbered lists, atomic/crash-safe autosave with emergency draft recovery, and anti-clipping Arabic RTL StrutStyle + ValueNotifier editor updates.
