@@ -102,6 +102,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return all.where((note) {
       if (_selectedCategory == 'المثبتة') {
         if (!note.isPinned) return false;
+      } else if (_selectedCategory == 'قوائم المهام') {
+        if (!note.isChecklist) return false;
       } else if (_selectedCategory != 'الكل') {
         if (note.category != _selectedCategory) return false;
       }
@@ -137,10 +139,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _showCreateNoteDialog() async {
     final titleCtrl = TextEditingController();
-    String chosenCategory =
-        (_selectedCategory != 'الكل' && _selectedCategory != 'المثبتة')
-            ? _selectedCategory
-            : '';
+    bool isChecklist = _selectedCategory == 'قوائم المهام';
+    String chosenCategory = (_selectedCategory != 'الكل' &&
+            _selectedCategory != 'المثبتة' &&
+            _selectedCategory != 'قوائم المهام')
+        ? _selectedCategory
+        : '';
 
     await showRuknModalDialog(
       context: context,
@@ -211,6 +215,118 @@ class _HomeScreenState extends State<HomeScreen> {
                             BorderSide(color: s.accentColor, width: 1.5),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'نوع الملف:',
+                    style: TextStyle(
+                      fontFamily: s.fontFamily,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: s.textSubColor,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            RuknHaptics.selection();
+                            setModalState(() => isChecklist = false);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: !isChecklist ? s.primaryColor : s.bgColor,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: !isChecklist
+                                    ? s.accentColor
+                                    : s.borderColor,
+                                width: !isChecklist ? 1.4 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.description_outlined,
+                                  size: 16,
+                                  color: !isChecklist
+                                      ? Colors.white
+                                      : s.textMainColor,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'مذكرة نصية',
+                                  style: TextStyle(
+                                    fontFamily: s.fontFamily,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: !isChecklist
+                                        ? Colors.white
+                                        : s.textMainColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            RuknHaptics.selection();
+                            setModalState(() => isChecklist = true);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: isChecklist ? s.primaryColor : s.bgColor,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isChecklist
+                                    ? s.accentColor
+                                    : s.borderColor,
+                                width: isChecklist ? 1.4 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.checklist_rtl_rounded,
+                                  size: 16,
+                                  color: isChecklist
+                                      ? Colors.white
+                                      : s.textMainColor,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'قائمة مهام / مشتريات',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: s.fontFamily,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: isChecklist
+                                          ? Colors.white
+                                          : s.textMainColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   if (s.customCategories.isNotEmpty) ...[
                     const SizedBox(height: 14),
@@ -283,16 +399,35 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           onPressed: () async {
+                            final prefix = isChecklist ? 'قائمة' : 'مذكرة';
                             final rawTitle = titleCtrl.text.trim().isEmpty
-                                ? 'مذكرة ${DateFormat('yyyy-MM-dd').format(DateTime.now())}'
+                                ? '$prefix ${DateFormat('yyyy-MM-dd').format(DateTime.now())}'
                                 : titleCtrl.text.trim();
                             Navigator.of(ctx).pop();
                             final created = await v.createNewNote(
                               title: rawTitle,
+                              initialContent:
+                                  isChecklist ? '☐ مهمة أو عنصر جديد' : '',
                               category: chosenCategory,
                             );
-                            if (mounted && created != null) {
-                              await _openNote(created, startInEditMode: true);
+                            if (created != null) {
+                              RuknNoteFile targetNote = created;
+                              if (isChecklist) {
+                                await v.toggleChecklistMode(created);
+                                try {
+                                  targetNote = v.notes.firstWhere(
+                                    (n) => n.file.path == created.file.path,
+                                  );
+                                } catch (_) {
+                                  targetNote = created.copyWith(isChecklist: true);
+                                }
+                              }
+                              if (mounted) {
+                                await _openNote(
+                                  targetNote,
+                                  startInEditMode: !isChecklist,
+                                );
+                              }
                             }
                           },
                         ),
@@ -1814,6 +1949,8 @@ class _HomeScreenState extends State<HomeScreen> {
             // 3. شريط المجلدات الأفقي (نصوص صافية بدون إيموجي + قابل للتعديل والإضافة والحذف)
             _buildCategoriesBar(),
 
+            if (v.shouldShowInitialFolderPrompt) _buildInitialFolderBanner(),
+
             const SizedBox(height: 6),
 
             // 4. قائمة المذكرات
@@ -1988,10 +2125,137 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildInitialFolderBanner() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: s.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: s.accentColor.withOpacity(0.55),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(s.isDarkMode ? 0.18 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: s.primaryColor.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.folder_open_rounded,
+                  color: s.accentInkColor,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ربط مجلد ملفاتك النصية (.txt)',
+                      style: TextStyle(
+                        fontFamily: s.fontFamily,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: s.textMainColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'اختر المجلد الذي يحوي ملفاتك لتظهر وتُعدّل مباشرة في مسارها، أو تخطَّ هذا الخيار وبدّله لاحقاً من آخر الإعدادات.',
+                      style: TextStyle(
+                        fontFamily: s.fontFamily,
+                        fontSize: 11.5,
+                        height: 1.4,
+                        color: s.textSubColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: s.primaryColor,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.create_new_folder_outlined,
+                    size: 17,
+                    color: s.accentColor,
+                  ),
+                  label: Text(
+                    'اختيار مجلد (.txt)',
+                    style: TextStyle(
+                      fontFamily: s.fontFamily,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  onPressed: () async {
+                    final folderName = await v.pickAndLinkCustomFolder();
+                    if (!mounted) return;
+                    if (folderName != null) {
+                      showRuknToast(
+                        context,
+                        s,
+                        'تم ربط مجلد «$folderName» (${v.notes.length} ملف .txt)',
+                      );
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: () async {
+                  await v.dismissInitialFolderPrompt();
+                },
+                child: Text(
+                  'استخدام الافتراضي',
+                  style: TextStyle(
+                    fontFamily: s.fontFamily,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: s.textSubColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCategoriesBar() {
     final List<String> allTabs = [
       'الكل',
       'المثبتة',
+      'قوائم المهام',
       ...s.customCategories,
     ];
 
@@ -2035,7 +2299,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           final tab = allTabs[idx - 1];
           final selected = _selectedCategory == tab;
-          final isCustom = tab != 'الكل' && tab != 'المثبتة';
+          final isCustom = tab != 'الكل' && tab != 'المثبتة' && tab != 'قوائم المهام';
 
           return GestureDetector(
             onTap: () {
@@ -2116,6 +2380,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     Icons.push_pin_rounded,
                     size: 16,
                     color: s.accentInkColor,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                if (note.isChecklist) ...[
+                  Icon(
+                    Icons.checklist_rtl_rounded,
+                    size: 16,
+                    color: s.primaryInkColor,
                   ),
                   const SizedBox(width: 6),
                 ],
@@ -2226,7 +2498,25 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const Spacer(),
-                Text(
+                if (note.isChecklist)
+                  Builder(
+                    builder: (_) {
+                      final items =
+                          SmartArabicEngine.parseChecklistItems(note.content);
+                      final doneCount = items.where((i) => i.done).length;
+                      return Text(
+                        'قائمة مهام · $doneCount/${items.length} منجز',
+                        style: TextStyle(
+                          fontFamily: s.fontFamily,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: s.primaryInkColor,
+                        ),
+                      );
+                    },
+                  )
+                else
+                  Text(
                     '${SmartArabicEngine.computeStats(note.content).words} كلمة',
                     style: TextStyle(
                       fontFamily: s.fontFamily,
@@ -2322,7 +2612,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () {
                     Navigator.of(context).push(
                       RuknPageRoute(
-                        builder: (_) => RuknSettingsScreen(settings: s, onOpenToolbarCustomizer: null),
+                        builder: (_) => RuknSettingsScreen(settings: s, vault: v, onOpenToolbarCustomizer: null),
                       ),
                     );
                   },

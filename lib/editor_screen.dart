@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -37,6 +38,9 @@ class _EditorScreenState extends State<EditorScreen>
   final FocusNode _editorFocusNode = FocusNode();
 
   late bool _isEditMode;
+  late bool _isChecklistMode;
+  final TextEditingController _checklistInputCtrl = TextEditingController();
+  final FocusNode _checklistFocusNode = FocusNode();
   bool _isToolbarExpanded = true;
   double _zoomFactor = 1.0;
 
@@ -72,6 +76,7 @@ class _EditorScreenState extends State<EditorScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
+    _isChecklistMode = widget.note.isChecklist;
     _isEditMode = widget.initialEditMode;
     _textController = TextEditingController(text: widget.note.content);
     _lastRecordedText = widget.note.content;
@@ -118,6 +123,8 @@ class _EditorScreenState extends State<EditorScreen>
     _editScrollController.dispose();
     _editorFocusNode.dispose();
     _inNoteSearchCtrl.dispose();
+    _checklistInputCtrl.dispose();
+    _checklistFocusNode.dispose();
     super.dispose();
   }
 
@@ -156,9 +163,31 @@ class _EditorScreenState extends State<EditorScreen>
   void _onTextChanged() {
     if (_isApplyingUndoRedo) return;
 
-    final current = _textController.text;
+    String current = _textController.text;
     // تجاهل إشعارات المؤشر والتكوين الوسيط للوحة المفاتيح العربية حتى لا يتشوه التشكيل أو الوصل
     if (current == _lastRecordedText) return;
+
+    // استمرار القوائم تلقائياً عند الضغط على Enter أو الخروج منها بالضغط مرتين
+    final sel = _textController.selection;
+    if (sel.isCollapsed && sel.baseOffset > 0) {
+      final smart = SmartArabicEngine.handleSmartListOnEnter(
+        prevText: _lastRecordedText,
+        currText: current,
+        cursorOffset: sel.baseOffset,
+      );
+      if (smart != null) {
+        final nextText = smart['text'] as String;
+        final nextCursor = smart['cursor'] as int;
+        _isApplyingUndoRedo = true;
+        _lastRecordedText = nextText;
+        _textController.value = TextEditingValue(
+          text: nextText,
+          selection: TextSelection.collapsed(offset: nextCursor),
+        );
+        _isApplyingUndoRedo = false;
+        current = nextText;
+      }
+    }
     _lastRecordedText = current;
 
     if (_undoStack.isEmpty || _undoStack.last != current) {
@@ -548,14 +577,25 @@ class _EditorScreenState extends State<EditorScreen>
         break;
 
       case 'numbered_list':
-        final selNum = _textController.selection;
-        final st = selNum.isValid ? selNum.start : _textController.text.length;
-        final en = selNum.isValid ? selNum.end : _textController.text.length;
-        final resNum = SmartArabicEngine.insertNumberedListAtCursor(_textController.text, st, en);
-        _textController.value = TextEditingValue(
-          text: resNum['text'] as String,
-          selection: TextSelection.collapsed(offset: resNum['cursor'] as int),
-        );
+        {
+          final selNum = _textController.selection;
+          final st = selNum.isValid ? selNum.start : _textController.text.length;
+          final en = selNum.isValid ? selNum.end : _textController.text.length;
+          final resNum = SmartArabicEngine.applyListFormattingToSelection(
+            _textController.text,
+            st,
+            en,
+            numbered: true,
+          );
+          _editorFocusNode.requestFocus();
+          _textController.value = TextEditingValue(
+            text: resNum['text'] as String,
+            selection: TextSelection(
+              baseOffset: resNum['selStart'] as int,
+              extentOffset: resNum['selEnd'] as int,
+            ),
+          );
+        }
         break;
 
       case 'signature':
@@ -633,7 +673,25 @@ class _EditorScreenState extends State<EditorScreen>
         break;
 
       case 'bullet_list':
-        _insertAtCursor('\n• ');
+        {
+          final selBul = _textController.selection;
+          final st = selBul.isValid ? selBul.start : _textController.text.length;
+          final en = selBul.isValid ? selBul.end : _textController.text.length;
+          final resBul = SmartArabicEngine.applyListFormattingToSelection(
+            _textController.text,
+            st,
+            en,
+            numbered: false,
+          );
+          _editorFocusNode.requestFocus();
+          _textController.value = TextEditingValue(
+            text: resBul['text'] as String,
+            selection: TextSelection(
+              baseOffset: resBul['selStart'] as int,
+              extentOffset: resBul['selEnd'] as int,
+            ),
+          );
+        }
         break;
 
       case 'divider':
@@ -737,7 +795,7 @@ class _EditorScreenState extends State<EditorScreen>
                         return;
                       }
                       _replaceFullText(SmartArabicEngine.smartReplaceAll(text, f, replaceCtrl.text));
-                      showRuknToast(context, s, 'تم استبدال \${ranges.length} موضع');
+                      showRuknToast(context, s, 'تم استبدال ${ranges.length} موضع');
                     },
                     child: Text('استبدال الكل',
                         style: TextStyle(
@@ -983,14 +1041,13 @@ class _EditorScreenState extends State<EditorScreen>
             // 2. شريط البحث داخل المذكرة (إن كان مفعلاً)
             if (_showInNoteSearch) _buildInNoteSearchBar(),
 
-            // 3. شريط أدوات التحرير الذكي (في وضع التحرير)
-            if (_isEditMode) _buildCollapsibleSmartToolbar(),
+            // 3. شريط أدوات التحرير الذكي (في وضع التحرير النصي)
+            if (!_isChecklistMode && _isEditMode) _buildCollapsibleSmartToolbar(),
 
-            // 4. مساحة القراءة / التحرير مع شريط التمرير الأيسر السريع
+            // 4. مساحة القراءة / التحرير / قائمة المهام مع شريط التمرير غير المتعارض مع التحديد
             Expanded(
               child: Stack(
                 children: [
-                  // وضع شريط التمرير على اليسار عبر Directionality.ltr حول RawScrollbar
                   Directionality(
                     textDirection: TextDirection.ltr,
                     child: RawScrollbar(
@@ -998,15 +1055,17 @@ class _EditorScreenState extends State<EditorScreen>
                           ? _editScrollController
                           : _readScrollController,
                       thumbVisibility: true,
-                      interactive: true,
-                      thickness: 6,
+                      interactive: false,
+                      thickness: 5,
                       radius: const Radius.circular(8),
-                      thumbColor: s.accentColor.withOpacity(0.55),
+                      thumbColor: s.accentColor.withOpacity(0.50),
                       child: Directionality(
                         textDirection: TextDirection.rtl,
-                        child: _isEditMode
-                            ? _noUiScale(_buildEditorView(effectiveFontSize))
-                            : _noUiScale(_buildReaderView(effectiveFontSize)),
+                        child: _isChecklistMode
+                            ? _noUiScale(_buildChecklistView(effectiveFontSize))
+                            : (_isEditMode
+                                ? _noUiScale(_buildEditorView(effectiveFontSize))
+                                : _noUiScale(_buildReaderView(effectiveFontSize))),
                       ),
                     ),
                   ),
@@ -1218,48 +1277,89 @@ class _EditorScreenState extends State<EditorScreen>
               ),
               const SizedBox(width: 6),
 
-              // زر التبديل بين وضع القراءة والتحرير
+              // زر التحويل الفوري لوضع قائمة المهام والمشتريات
               RuknSpringButton(
-                onTap: _toggleReadEditMode,
+                onTap: () async {
+                  RuknHaptics.selection();
+                  await v.toggleChecklistMode(widget.note);
+                  if (mounted) {
+                    setState(() {
+                      _isChecklistMode = !_isChecklistMode;
+                      if (_isChecklistMode) {
+                        _editorFocusNode.unfocus();
+                      }
+                    });
+                    showRuknToast(
+                      context,
+                      s,
+                      _isChecklistMode
+                          ? 'تم التبديل إلى وضع قائمة المهام والمشتريات'
+                          : 'تم التبديل إلى وضع المفكرة النصية',
+                    );
+                  }
+                },
                 child: Container(
                   height: 30,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   decoration: BoxDecoration(
-                    color: _isEditMode
+                    color: _isChecklistMode
                         ? s.accentColor
-                        : Colors.white.withOpacity(0.15),
+                        : Colors.white.withOpacity(0.14),
                     borderRadius: BorderRadius.circular(9),
-                    border: Border.all(
-                      color: s.accentColor.withOpacity(0.6),
-                    ),
+                    border: Border.all(color: s.accentColor.withOpacity(0.55)),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _isEditMode
-                            ? Icons.visibility_outlined
-                            : Icons.edit_note_rounded,
-                        size: 15,
-                        color:
-                            _isEditMode ? const Color(0xFF111827) : Colors.white,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _isEditMode ? 'قراءة' : 'تحرير',
-                        style: TextStyle(
-                          fontFamily: s.fontFamily,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: _isEditMode
-                              ? const Color(0xFF111827)
-                              : Colors.white,
-                        ),
-                      ),
-                    ],
+                  child: Icon(
+                    Icons.checklist_rtl_rounded,
+                    size: 16,
+                    color: _isChecklistMode ? const Color(0xFF111827) : Colors.white,
                   ),
                 ),
               ),
+              if (!_isChecklistMode) ...[
+                const SizedBox(width: 6),
+                // زر التبديل بين وضع القراءة والتحرير
+                RuknSpringButton(
+                  onTap: _toggleReadEditMode,
+                  child: Container(
+                    height: 30,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: _isEditMode
+                          ? s.accentColor
+                          : Colors.white.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: s.accentColor.withOpacity(0.6),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _isEditMode
+                              ? Icons.visibility_outlined
+                              : Icons.edit_note_rounded,
+                          size: 15,
+                          color:
+                              _isEditMode ? const Color(0xFF111827) : Colors.white,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _isEditMode ? 'قراءة' : 'تحرير',
+                          style: TextStyle(
+                            fontFamily: s.fontFamily,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: _isEditMode
+                                ? const Color(0xFF111827)
+                                : Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1502,6 +1602,347 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
+  void _applyChecklistItems(List<RuknChecklistItem> items) {
+    final serialized = SmartArabicEngine.serializeChecklistItems(items);
+    _lastRecordedText = serialized;
+    _isApplyingUndoRedo = true;
+    _textController.value = TextEditingValue(
+      text: serialized,
+      selection: TextSelection.collapsed(offset: serialized.length),
+    );
+    _isApplyingUndoRedo = false;
+    _hasUnsavedChanges = true;
+    v.saveEmergencyDraft(widget.note.file.path, serialized);
+    _statsNotifier.value = SmartArabicEngine.computeStats(serialized);
+    _autoSaveTimer?.cancel();
+    _autoSaveTimer = Timer(const Duration(milliseconds: 180), _flushSaveNow);
+    setState(() {});
+  }
+
+  void _addChecklistItem(String rawText) {
+    final clean = rawText.trim();
+    if (clean.isEmpty) return;
+    final items = SmartArabicEngine.parseChecklistItems(_textController.text);
+    items.add(RuknChecklistItem(text: clean, done: false));
+    _checklistInputCtrl.clear();
+    _applyChecklistItems(items);
+    _checklistFocusNode.requestFocus();
+  }
+
+  Future<void> _editChecklistItemDialog(
+    List<RuknChecklistItem> items,
+    int index,
+  ) async {
+    final editCtrl = TextEditingController(text: items[index].text);
+    await showRuknModalDialog(
+      context: context,
+      settings: s,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'تعديل المهمة',
+              style: TextStyle(
+                fontFamily: s.fontFamily,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: s.textMainColor,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: editCtrl,
+              autofocus: true,
+              textDirection: TextDirection.rtl,
+              style: TextStyle(fontFamily: s.fontFamily, color: s.textMainColor),
+              decoration: InputDecoration(
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: Text('إلغاء', style: TextStyle(fontFamily: s.fontFamily, color: s.textSubColor)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: s.primaryColor,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () {
+                      final updated = editCtrl.text.trim();
+                      Navigator.of(ctx).pop();
+                      if (updated.isNotEmpty) {
+                        items[index] = RuknChecklistItem(text: updated, done: items[index].done);
+                        _applyChecklistItems(items);
+                      }
+                    },
+                    child: Text('حفظ', style: TextStyle(fontFamily: s.fontFamily, fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    editCtrl.dispose();
+  }
+
+  Widget _buildChecklistView(double fontSize) {
+    final items = SmartArabicEngine.parseChecklistItems(_textController.text);
+    final doneCount = items.where((e) => e.done).length;
+    final total = items.length;
+    final progress = total == 0 ? 0.0 : doneCount / total;
+
+    return ListView(
+      controller: _readScrollController,
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 84),
+      children: [
+        // بطاقة التقدم اليومي للمهام والمشتريات
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: s.cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: s.borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.checklist_rtl_rounded, color: s.accentInkColor, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      total == 0
+                          ? 'قائمة مهام ومشتريات جاهزة'
+                          : 'المُنجز: $doneCount من $total (${(progress * 100).round()}%)',
+                      style: TextStyle(
+                        fontFamily: s.fontFamily,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: s.textMainColor,
+                      ),
+                    ),
+                  ),
+                  if (doneCount > 0)
+                    TextButton(
+                      onPressed: () {
+                        RuknHaptics.light();
+                        _applyChecklistItems(items.where((e) => !e.done).toList());
+                      },
+                      child: Text(
+                        'مسح المنجز',
+                        style: TextStyle(
+                          fontFamily: s.fontFamily,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFFDC2626),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              if (total > 0) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 7,
+                    backgroundColor: s.bgColor,
+                    valueColor: AlwaysStoppedAnimation<Color>(s.primaryColor),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // حقل إضافة غرض أو مهمة جديدة
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: s.cardColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: s.accentColor.withOpacity(0.45)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _checklistInputCtrl,
+                  focusNode: _checklistFocusNode,
+                  textDirection: TextDirection.rtl,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: _addChecklistItem,
+                  style: TextStyle(
+                    fontFamily: s.fontFamily,
+                    fontSize: 14.5,
+                    color: s.textMainColor,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'أضف غرضاً أو مهمة جديدة...',
+                    hintStyle: TextStyle(
+                      fontFamily: s.fontFamily,
+                      fontSize: 13.5,
+                      color: s.textSubColor,
+                    ),
+                    border: InputBorder.none,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              RuknSpringButton(
+                onTap: () => _addChecklistItem(_checklistInputCtrl.text),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: s.primaryColor,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        if (items.isEmpty) ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: s.cardColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: s.borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'ابدأ بقالب جاهز بضغطة واحدة:',
+                  style: TextStyle(
+                    fontFamily: s.fontFamily,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: s.textSubColor,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ActionChip(
+                      label: Text('مقاضي البيت', style: TextStyle(fontFamily: s.fontFamily, fontWeight: FontWeight.w700)),
+                      onPressed: () => _applyChecklistItems([
+                        RuknChecklistItem(text: 'خبز وطازجات الصباح', done: false),
+                        RuknChecklistItem(text: 'حليب وقهوة عربية وهيل', done: false),
+                        RuknChecklistItem(text: 'خضار وفواكه الموسم', done: false),
+                        RuknChecklistItem(text: 'مياه شرب', done: false),
+                      ]),
+                    ),
+                    ActionChip(
+                      label: Text('المهام اليومية', style: TextStyle(fontFamily: s.fontFamily, fontWeight: FontWeight.w700)),
+                      onPressed: () => _applyChecklistItems([
+                        RuknChecklistItem(text: 'مراجعة جدول اليوم والأولويات', done: false),
+                        RuknChecklistItem(text: 'إنجاز المهمة الرئيسية قبل الظهر', done: false),
+                        RuknChecklistItem(text: 'التواصل والمتابعة المسائية', done: false),
+                      ]),
+                    ),
+                    ActionChip(
+                      label: Text('حقيبة السفر', style: TextStyle(fontFamily: s.fontFamily, fontWeight: FontWeight.w700)),
+                      onPressed: () => _applyChecklistItems([
+                        RuknChecklistItem(text: 'جواز السفر والبطاقات', done: false),
+                        RuknChecklistItem(text: 'شاحن الهاتف والباوربانك', done: false),
+                        RuknChecklistItem(text: 'الثوب والملابس الأساسية', done: false),
+                      ]),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ] else
+          ...List.generate(items.length, (idx) {
+            final item = items[idx];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: item.done ? s.bgColor : s.cardColor,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: item.done
+                        ? s.borderColor.withOpacity(0.6)
+                        : s.accentColor.withOpacity(0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: item.done,
+                      activeColor: s.primaryColor,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      onChanged: (val) {
+                        RuknHaptics.selection();
+                        items[idx] = RuknChecklistItem(
+                          text: item.text,
+                          done: val ?? !item.done,
+                        );
+                        _applyChecklistItems(items);
+                      },
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => _editChecklistItemDialog(items, idx),
+                        child: Text(
+                          item.text,
+                          style: TextStyle(
+                            fontFamily: s.fontFamily,
+                            fontSize: fontSize.clamp(14.0, 22.0),
+                            height: 1.55,
+                            fontWeight: item.done ? FontWeight.w500 : FontWeight.w700,
+                            color: item.done ? s.textSubColor : s.textMainColor,
+                            decoration: item.done
+                                ? TextDecoration.lineThrough
+                                : TextDecoration.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.close_rounded, size: 18, color: s.textSubColor),
+                      onPressed: () {
+                        RuknHaptics.light();
+                        items.removeAt(idx);
+                        _applyChecklistItems(items);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
   Widget _buildReaderView(double fontSize) {
     final content = _textController.text;
 
@@ -1510,7 +1951,8 @@ class _EditorScreenState extends State<EditorScreen>
       onDoubleTap: _toggleReadEditMode,
       child: SingleChildScrollView(
         controller: _readScrollController,
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 64),
+        // مساحة يسار أوسع لضمان سهولة سحب مقبض التحديد عند آخر حرف عربي دون تعارض مع حافة الشاشة
+        padding: const EdgeInsets.fromLTRB(32, 18, 22, 64),
         child: SizedBox(
           width: double.infinity,
           child: content.trim().isEmpty
@@ -1541,7 +1983,9 @@ class _EditorScreenState extends State<EditorScreen>
                         ),
                       ),
                       textDirection: TextDirection.rtl,
-                      textAlign: TextAlign.right,
+                      textAlign: TextAlign.start,
+                      selectionHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
+                      selectionWidthStyle: ui.BoxWidthStyle.max,
                       strutStyle: StrutStyle(
                         fontFamily: s.fontFamily,
                         fontSize: fontSize,
@@ -1552,7 +1996,9 @@ class _EditorScreenState extends State<EditorScreen>
                   : SelectableText(
                       content,
                       textDirection: TextDirection.rtl,
-                      textAlign: TextAlign.right,
+                      textAlign: TextAlign.start,
+                      selectionHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
+                      selectionWidthStyle: ui.BoxWidthStyle.max,
                       strutStyle: StrutStyle(
                         fontFamily: s.fontFamily,
                         fontSize: fontSize,
@@ -1574,14 +2020,19 @@ class _EditorScreenState extends State<EditorScreen>
   Widget _buildEditorView(double fontSize) {
     return SingleChildScrollView(
       controller: _editScrollController,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 88),
+      // هوامش مريحة خاصة من جهة اليسار حتى يسهل الإمساك بالحرف الأخير في النص العربي أثناء التحديد
+      padding: const EdgeInsets.fromLTRB(32, 16, 22, 96),
       child: TextField(
         controller: _textController,
         focusNode: _editorFocusNode,
         maxLines: null,
         keyboardType: TextInputType.multiline,
         textDirection: TextDirection.rtl,
-        textAlign: TextAlign.right,
+        textAlign: TextAlign.start,
+        enableInteractiveSelection: true,
+        selectionHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
+        selectionWidthStyle: ui.BoxWidthStyle.max,
+        scrollPadding: const EdgeInsets.all(36),
         strutStyle: StrutStyle(
           fontFamily: s.fontFamily,
           fontSize: fontSize,

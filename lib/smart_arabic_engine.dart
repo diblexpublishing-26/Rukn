@@ -45,6 +45,7 @@ class RuknChecklistItem {
   bool done;
 
   RuknChecklistItem({required this.text, this.done = false});
+  bool get isDone => done;
 }
 
 /// المحرك العربي الذكي لتطبيق "رُكْن"
@@ -583,33 +584,216 @@ class SmartArabicEngine {
     );
   }
 
-  /// إدراج تعداد رقمي متسلسل عند موضع المؤشر
+  static String _toArabicIndicDigits(int num) {
+    const ar = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return num.toString().split('').map((d) {
+      final idx = int.tryParse(d);
+      return idx != null ? ar[idx] : d;
+    }).join();
+  }
+
+  /// استمرار ذكي للقوائم (الرقمية والنقطية والمهام) عند الضغط على Enter،
+  /// وإلغاء التنسيق وتحويل السطر لسطر عادي عند الضغط على Enter مرة ثانية على سطر فارغ.
+  static Map<String, dynamic>? handleSmartListOnEnter({
+    required String prevText,
+    required String currText,
+    required int cursorOffset,
+  }) {
+    if (currText.length != prevText.length + 1) return null;
+    if (cursorOffset <= 0 || cursorOffset > currText.length) return null;
+    if (currText[cursorOffset - 1] != '\n') return null;
+    if (currText.substring(0, cursorOffset - 1) + currText.substring(cursorOffset) != prevText) {
+      return null;
+    }
+
+    final prevNewlineIdx = cursorOffset >= 2 ? currText.lastIndexOf('\n', cursorOffset - 2) : -1;
+    final prevLineStart = prevNewlineIdx == -1 ? 0 : prevNewlineIdx + 1;
+    final prevLine = currText.substring(prevLineStart, cursorOffset - 1);
+
+    // 1. القائمة الرقمية (1. أو ١. أو 1- أو 1))
+    final numMatch = RegExp(r'^(\s*)([0-9\u0660-\u0669]+)([.)-]+\s+)(.*)$').firstMatch(prevLine);
+    if (numMatch != null) {
+      final indent = numMatch.group(1)!;
+      final numStr = numMatch.group(2)!;
+      final sep = numMatch.group(3)!;
+      final body = numMatch.group(4)!;
+      if (body.trim().isEmpty) {
+        final newText = currText.substring(0, prevLineStart) + currText.substring(cursorOffset);
+        return {'text': newText, 'cursor': prevLineStart};
+      }
+      final currentNum = int.tryParse(_toWesternDigitsOnly(numStr)) ?? 1;
+      final nextNum = currentNum + 1;
+      final isArabicDigits = RegExp(r'[\u0660-\u0669]').hasMatch(numStr);
+      final nextNumStr = isArabicDigits ? _toArabicIndicDigits(nextNum) : nextNum.toString();
+      final prefix = '$indent$nextNumStr$sep';
+      final newText = currText.substring(0, cursorOffset) + prefix + currText.substring(cursorOffset);
+      return {'text': newText, 'cursor': cursorOffset + prefix.length};
+    }
+
+    // 2. القائمة النقطية (• أو -) مع استثناء الفواصل السطرية (--- / ───)
+    final trimmedPrev = prevLine.trim();
+    if (!trimmedPrev.startsWith('---') && !trimmedPrev.startsWith('───')) {
+      final bulletMatch = RegExp(r'^(\s*)([•▪●\-])(\s+)(.*)$').firstMatch(prevLine);
+      if (bulletMatch != null) {
+        final indent = bulletMatch.group(1)!;
+        final bullet = bulletMatch.group(2)!;
+        final sp = bulletMatch.group(3)!;
+        final body = bulletMatch.group(4)!;
+        if (body.trim().isEmpty) {
+          final newText = currText.substring(0, prevLineStart) + currText.substring(cursorOffset);
+          return {'text': newText, 'cursor': prevLineStart};
+        }
+        final prefix = '$indent$bullet$sp';
+        final newText = currText.substring(0, cursorOffset) + prefix + currText.substring(cursorOffset);
+        return {'text': newText, 'cursor': cursorOffset + prefix.length};
+      }
+    }
+
+    // 3. قائمة المهام النصية (☐ / ☑ / [ ] / [x])
+    final checkMatch = RegExp(r'^(\s*)(☐|☑|\[ \]|\[x\]|\[X\])(\s+)(.*)$').firstMatch(prevLine);
+    if (checkMatch != null) {
+      final indent = checkMatch.group(1)!;
+      final body = checkMatch.group(4)!;
+      if (body.trim().isEmpty) {
+        final newText = currText.substring(0, prevLineStart) + currText.substring(cursorOffset);
+        return {'text': newText, 'cursor': prevLineStart};
+      }
+      final prefix = '$indent☐ ';
+      final newText = currText.substring(0, cursorOffset) + prefix + currText.substring(cursorOffset);
+      return {'text': newText, 'cursor': cursorOffset + prefix.length};
+    }
+
+    return null;
+  }
+
+  /// تحويل التحديد (سطر أو عدة أسطر) إلى قائمة رقمية أو نقطية مع الحفاظ الكامل على البيانات
+  static Map<String, dynamic> applyListFormattingToSelection(
+    String fullText,
+    int selectionStart,
+    int selectionEnd, {
+    required bool numbered,
+  }) {
+    final safeStart = selectionStart.clamp(0, fullText.length);
+    final safeEnd = selectionEnd.clamp(safeStart, fullText.length);
+    final hasRange = safeEnd > safeStart;
+
+    final int blockStart = safeStart == 0 ? 0 : (fullText.lastIndexOf('\n', safeStart - 1) + 1);
+    final int searchEnd = (hasRange && fullText[safeEnd - 1] == '\n') ? safeEnd - 1 : safeEnd;
+    final int nextNl = fullText.indexOf('\n', searchEnd);
+    final int blockEnd = nextNl == -1 ? fullText.length : nextNl;
+
+    final block = fullText.substring(blockStart, blockEnd);
+    final lines = block.split('\n');
+
+    int detectNextNumberAbove() {
+      if (blockStart == 0) return 1;
+      final beforeBlock = fullText.substring(0, blockStart).split('\n');
+      for (int i = beforeBlock.length - 1; i >= 0; i--) {
+        final t = _toWesternDigitsOnly(beforeBlock[i].trim());
+        if (t.isEmpty) continue;
+        final m = RegExp(r'^(\d+)\s*[.)-]+\s+').firstMatch(t);
+        if (m != null) {
+          return (int.tryParse(m.group(1)!) ?? 0) + 1;
+        }
+        break;
+      }
+      return 1;
+    }
+
+    // حالة المؤشر على سطر فارغ تماماً بدون تحديد
+    if (!hasRange && block.trim().isEmpty) {
+      final prefix = numbered ? '${detectNextNumberAbove()}. ' : '• ';
+      final newText = fullText.substring(0, safeStart) + prefix + fullText.substring(safeEnd);
+      final pos = safeStart + prefix.length;
+      return {
+        'text': newText,
+        'selStart': pos,
+        'selEnd': pos,
+        'cursor': pos,
+      };
+    }
+
+    final numLineRx = RegExp(r'^(\s*)([0-9\u0660-\u0669]+\s*[.)-]+\s+)(.*)$');
+    final bulletLineRx = RegExp(r'^(\s*)([•▪●\-]\s+)(.*)$');
+    final nonEmptyLines = lines.where((l) => l.trim().isNotEmpty).toList();
+
+    final bool allAlreadyFormatted = nonEmptyLines.isNotEmpty &&
+        nonEmptyLines.every((l) => numbered ? numLineRx.hasMatch(l) : bulletLineRx.hasMatch(l));
+
+    final List<String> formattedLines = [];
+    int counter = (!hasRange && lines.length == 1) ? detectNextNumberAbove() : 1;
+
+    for (final line in lines) {
+      if (line.trim().isEmpty) {
+        formattedLines.add(line);
+        continue;
+      }
+
+      if (allAlreadyFormatted) {
+        final m = (numbered ? numLineRx : bulletLineRx).firstMatch(line);
+        formattedLines.add(m != null ? '${m.group(1)!}${m.group(3)!}' : line);
+      } else if (numbered) {
+        final mNum = numLineRx.firstMatch(line);
+        final mBul = bulletLineRx.firstMatch(line);
+        String indent = '';
+        String body = line;
+        if (mNum != null) {
+          indent = mNum.group(1)!;
+          body = mNum.group(3)!;
+        } else if (mBul != null) {
+          indent = mBul.group(1)!;
+          body = mBul.group(3)!;
+        } else {
+          final mLead = RegExp(r'^(\s*)(.*)$').firstMatch(line);
+          indent = mLead?.group(1) ?? '';
+          body = mLead?.group(2) ?? line;
+        }
+        formattedLines.add('$indent${counter++}. $body');
+      } else {
+        final mBul = bulletLineRx.firstMatch(line);
+        final mNum = numLineRx.firstMatch(line);
+        String indent = '';
+        String body = line;
+        if (mBul != null) {
+          indent = mBul.group(1)!;
+          body = mBul.group(3)!;
+        } else if (mNum != null) {
+          indent = mNum.group(1)!;
+          body = mNum.group(3)!;
+        } else {
+          final mLead = RegExp(r'^(\s*)(.*)$').firstMatch(line);
+          indent = mLead?.group(1) ?? '';
+          body = mLead?.group(2) ?? line;
+        }
+        formattedLines.add('$indent• $body');
+      }
+    }
+
+    final formattedBlock = formattedLines.join('\n');
+    final newText = fullText.substring(0, blockStart) + formattedBlock + fullText.substring(blockEnd);
+    final newStart = hasRange ? blockStart : blockStart + formattedBlock.length;
+    final newEnd = blockStart + formattedBlock.length;
+
+    return {
+      'text': newText,
+      'selStart': newStart,
+      'selEnd': newEnd,
+      'cursor': newEnd,
+    };
+  }
+
+  /// إدراج تعداد رقمي متسلسل عند موضع المؤشر أو تحويل الأسطر المحددة
   static Map<String, dynamic> insertNumberedListAtCursor(
     String fullText,
     int cursorStart,
     int cursorEnd,
   ) {
-    final safeStart = cursorStart.clamp(0, fullText.length);
-    final safeEnd = cursorEnd.clamp(safeStart, fullText.length);
-    final before = fullText.substring(0, safeStart);
-    final after = fullText.substring(safeEnd);
-    final linesBefore = before.split('\n');
-    int nextNum = 1;
-    for (int i = linesBefore.length - 1; i >= 0; i--) {
-      final line = _toWesternDigitsOnly(linesBefore[i].trim());
-      if (line.isEmpty) continue;
-      final m = RegExp(r'^(\d+)\s*[.)-]+\s+').firstMatch(line);
-      if (m != null) {
-        nextNum = (int.tryParse(m.group(1)!) ?? 0) + 1;
-      }
-      break;
-    }
-    final needsNewline = before.isNotEmpty && !before.endsWith('\n');
-    final insertion = '${needsNewline ? '\n' : ''}$nextNum. ';
-    return {
-      'text': '$before$insertion$after',
-      'cursor': before.length + insertion.length,
-    };
+    return applyListFormattingToSelection(
+      fullText,
+      cursorStart,
+      cursorEnd,
+      numbered: true,
+    );
   }
 
   static List<RuknChecklistItem> parseChecklistItems(String content) {

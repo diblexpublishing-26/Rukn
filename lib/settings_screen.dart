@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'gulf_themes.dart';
 import 'luxury_ui.dart';
+import 'storage_vault.dart';
 
 class RuknSettingsScreen extends StatefulWidget {
   final AppSettingsController settings;
+  final StorageVaultController? vault;
   final VoidCallback? onOpenToolbarCustomizer;
 
   const RuknSettingsScreen({
     super.key,
     required this.settings,
+    this.vault,
     this.onOpenToolbarCustomizer,
   });
 
@@ -568,9 +571,124 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                         ],
                       ),
 
+                      if (widget.vault != null) ...[
+                        const SizedBox(height: 16),
+                        // 4. مجلد الملفات النصية (.txt) — في أسفل الإعدادات
+                        AnimatedBuilder(
+                          animation: widget.vault!,
+                          builder: (context, _) {
+                            final v = widget.vault!;
+                            return _buildSectionCard(
+                              s: s,
+                              title: 'مجلد الملفات النصية (.txt)',
+                              icon: Icons.folder_open_rounded,
+                              children: [
+                                Text(
+                                  v.hasLinkedCustomFolder
+                                      ? 'المجلد المرتبط حالياً: ${v.linkedFolderDisplayName}'
+                                      : 'الوضع الحالي: ${v.linkedFolderDisplayName}',
+                                  style: TextStyle(
+                                    fontFamily: s.fontFamily,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: s.textMainColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'عدد الملفات النصية الظاهرة حالياً: ${v.notes.length} ملف — يتم التعديل والحفظ مباشرة في المسار نفسه.',
+                                  style: TextStyle(
+                                    fontFamily: s.fontFamily,
+                                    fontSize: 12,
+                                    height: 1.45,
+                                    color: s.textSubColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                RuknSpringButton(
+                                  onTap: () async {
+                                    final name = await v.pickAndLinkCustomFolder();
+                                    if (!mounted) return;
+                                    if (name != null) {
+                                      showRuknToast(
+                                        context,
+                                        s,
+                                        'تم ربط مجلد «$name» (${v.notes.length} ملف .txt)',
+                                      );
+                                    }
+                                  },
+                                  child: Container(
+                                    height: 44,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: s.primaryColor,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.create_new_folder_outlined,
+                                          color: s.accentColor,
+                                          size: 18,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          v.hasLinkedCustomFolder
+                                              ? 'تبديل مجلد الملفات (.txt)'
+                                              : 'اختيار مجلد ملفات (.txt)',
+                                          style: TextStyle(
+                                            fontFamily: s.fontFamily,
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (v.hasLinkedCustomFolder) ...[
+                                  const SizedBox(height: 8),
+                                  RuknSpringButton(
+                                    onTap: () async {
+                                      await v.setCustomNotesFolder(null);
+                                      if (!mounted) return;
+                                      showRuknToast(
+                                        context,
+                                        s,
+                                        'تمت العودة إلى المجلد الداخلي الافتراضي',
+                                      );
+                                    },
+                                    child: Container(
+                                      height: 40,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: s.bgColor,
+                                        borderRadius: BorderRadius.circular(11),
+                                        border: Border.all(color: s.borderColor),
+                                      ),
+                                      child: Text(
+                                        'العودة للمجلد الداخلي الافتراضي',
+                                        style: TextStyle(
+                                          fontFamily: s.fontFamily,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: s.textSubColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+
                       const SizedBox(height: 16),
 
-                      // 4. حول البرنامج والحقوق المحفوظة
+                      // 5. حول البرنامج والحقوق المحفوظة
                       _buildSectionCard(
                         s: s,
                         title: 'حول البرنامج',

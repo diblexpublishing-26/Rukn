@@ -87,6 +87,9 @@ class StorageVaultController extends ChangeNotifier {
   Set<String> _pinnedTitles = {};
   Set<String> _checklistTitles = {};
   String? _customFolderPath;
+  String? _linkedFolderName;
+  bool _folderPromptDismissed = false;
+  final Map<String, String> _treeDocUris = {};
   Map<String, String> _categoryMap = {};
   bool _isLoading = true;
 
@@ -95,6 +98,20 @@ class StorageVaultController extends ChangeNotifier {
   Directory get notesDirectory => _notesDir;
   Directory get safeVaultDirectory => _safeVaultDir;
   String? get customFolderPath => _customFolderPath;
+  bool get hasLinkedCustomFolder =>
+      _customFolderPath != null && _customFolderPath!.trim().isNotEmpty;
+  String get linkedFolderDisplayName {
+    if (!hasLinkedCustomFolder) return 'المجلد الداخلي الافتراضي (Rukn_Notes)';
+    if (_linkedFolderName != null && _linkedFolderName!.trim().isNotEmpty) {
+      return _linkedFolderName!;
+    }
+    if (_customFolderPath!.startsWith('content://')) {
+      return 'مجلد ملفات نصية مرتبط';
+    }
+    return p.basename(_customFolderPath!);
+  }
+  bool get shouldShowInitialFolderPrompt =>
+      !hasLinkedCustomFolder && (!_folderPromptDismissed || _notes.isEmpty);
 
   Future<void> initializeVault() async {
     _isLoading = true;
@@ -102,10 +119,14 @@ class StorageVaultController extends ChangeNotifier {
 
     final prefs = await SharedPreferences.getInstance();
     _customFolderPath = prefs.getString('rukn_custom_folder_path');
-    if (_customFolderPath != null && await Directory(_customFolderPath!).exists()) {
+    _linkedFolderName = prefs.getString('rukn_custom_folder_name');
+    _folderPromptDismissed = prefs.getBool('rukn_folder_prompt_dismissed') ?? false;
+    final appDocDir = await getApplicationDocumentsDirectory();
+    if (_customFolderPath != null &&
+        !_customFolderPath!.startsWith('content://') &&
+        await Directory(_customFolderPath!).exists()) {
       _notesDir = Directory(_customFolderPath!);
     } else {
-      final appDocDir = await getApplicationDocumentsDirectory();
       _notesDir = Directory(p.join(appDocDir.path, notesFolderName));
     }
     if (!await _notesDir.exists()) {
@@ -126,7 +147,7 @@ class StorageVaultController extends ChangeNotifier {
     await _recoverEmergencyDraftIfAny();
     await refreshNotes();
 
-    if (_notes.isEmpty) {
+    if (_notes.isEmpty && !hasLinkedCustomFolder) {
       final prefs = await SharedPreferences.getInstance();
       final welcomed = prefs.getBool('rukn_welcome_created') ?? false;
       if (!welcomed) {
@@ -173,30 +194,76 @@ class StorageVaultController extends ChangeNotifier {
     return cleaned.isEmpty ? 'ملف بدون عنوان' : cleaned;
   }
 
+  Future<void> dismissInitialFolderPrompt() async {
+    _folderPromptDismissed = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('rukn_folder_prompt_dismissed', true);
+    notifyListeners();
+  }
+
   Future<void> refreshNotes() async {
-    if (!await _notesDir.exists()) return;
-
-    final entities = await _notesDir.list(followLinks: false).toList();
     final loaded = <RuknNoteFile>[];
+    _treeDocUris.clear();
 
-    for (final entity in entities) {
-      if (entity is File && entity.path.toLowerCase().endsWith('.txt')) {
-        try {
-          final fileName = p.basenameWithoutExtension(entity.path);
-          final stat = await entity.stat();
-          final content = await entity.readAsString(encoding: utf8);
-          loaded.add(
-            RuknNoteFile(
-              file: entity,
-              title: fileName,
-              content: content,
-              modifiedAt: stat.modified,
-              isPinned: _pinnedTitles.contains(fileName),
-              isChecklist: _checklistTitles.contains(fileName),
-              category: _categoryMap[fileName] ?? '',
-            ),
-          );
-        } catch (_) {}
+    if (_customFolderPath != null && _customFolderPath!.startsWith('content://')) {
+      try {
+        final rawList = await _nativeChannel.invokeMethod<List<dynamic>>(
+          'listFolderTxtFiles',
+          {'uri': _customFolderPath},
+        );
+        final tempDir = await getTemporaryDirectory();
+        final safCacheDir = Directory(p.join(tempDir.path, 'rukn_saf_folder_cache'));
+        if (!await safCacheDir.exists()) {
+          await safCacheDir.create(recursive: true);
+        }
+        if (rawList != null) {
+          for (final item in rawList) {
+            if (item is! Map) continue;
+            final docUri = (item['docUri'] ?? '').toString();
+            final title = (item['title'] ?? '').toString();
+            final content = (item['content'] ?? '').toString();
+            final modMs = (item['modifiedMs'] is num)
+                ? (item['modifiedMs'] as num).toInt()
+                : DateTime.now().millisecondsSinceEpoch;
+            if (docUri.isEmpty || title.isEmpty) continue;
+            final safeName = '${docUri.hashCode.abs()}_$title.txt';
+            final mirrorFile = File(p.join(safCacheDir.path, safeName));
+            _treeDocUris[mirrorFile.path] = docUri;
+            loaded.add(
+              RuknNoteFile(
+                file: mirrorFile,
+                title: title,
+                content: content,
+                modifiedAt: DateTime.fromMillisecondsSinceEpoch(modMs),
+                isPinned: _pinnedTitles.contains(title),
+                isChecklist: _checklistTitles.contains(title),
+                category: _categoryMap[title] ?? '',
+              ),
+            );
+          }
+        }
+      } catch (_) {}
+    } else if (await _notesDir.exists()) {
+      final entities = await _notesDir.list(followLinks: false).toList();
+      for (final entity in entities) {
+        if (entity is File && entity.path.toLowerCase().endsWith('.txt')) {
+          try {
+            final fileName = p.basenameWithoutExtension(entity.path);
+            final stat = await entity.stat();
+            final content = await entity.readAsString(encoding: utf8);
+            loaded.add(
+              RuknNoteFile(
+                file: entity,
+                title: fileName,
+                content: content,
+                modifiedAt: stat.modified,
+                isPinned: _pinnedTitles.contains(fileName),
+                isChecklist: _checklistTitles.contains(fileName),
+                category: _categoryMap[fileName] ?? '',
+              ),
+            );
+          } catch (_) {}
+        }
       }
     }
 
@@ -220,13 +287,30 @@ class StorageVaultController extends ChangeNotifier {
     String finalTitle = baseTitle;
     int counter = 1;
 
-    while (await File(p.join(_notesDir.path, '$finalTitle.txt')).exists()) {
-      counter++;
-      finalTitle = '$baseTitle ($counter)';
+    if (_customFolderPath != null && _customFolderPath!.startsWith('content://')) {
+      final existingTitles = _notes.map((n) => n.title.toLowerCase()).toSet();
+      while (existingTitles.contains(finalTitle.toLowerCase())) {
+        counter++;
+        finalTitle = '$baseTitle ($counter)';
+      }
+      try {
+        await _nativeChannel.invokeMethod<Map<dynamic, dynamic>>(
+          'createTreeTextFile',
+          {
+            'treeUri': _customFolderPath,
+            'fileName': '$finalTitle.txt',
+            'content': initialContent,
+          },
+        );
+      } catch (_) {}
+    } else {
+      while (await File(p.join(_notesDir.path, '$finalTitle.txt')).exists()) {
+        counter++;
+        finalTitle = '$baseTitle ($counter)';
+      }
+      final file = File(p.join(_notesDir.path, '$finalTitle.txt'));
+      await file.writeAsString(initialContent, encoding: utf8, flush: true);
     }
-
-    final file = File(p.join(_notesDir.path, '$finalTitle.txt'));
-    await file.writeAsString(initialContent, encoding: utf8, flush: true);
 
     if (category.isNotEmpty && category != 'الكل' && category != 'المثبتة') {
       _categoryMap[finalTitle] = category;
@@ -412,7 +496,18 @@ class StorageVaultController extends ChangeNotifier {
       while (_internalPending[path] != null) {
         final contentToWrite = _internalPending[path]!;
         _internalPending[path] = null;
-        await _writeAtomicTextFile(note.file, contentToWrite);
+        final treeDocUri = _treeDocUris[path];
+        if (treeDocUri != null) {
+          await _nativeChannel.invokeMethod<String>(
+            'writeTreeTextFile',
+            {'docUri': treeDocUri, 'content': contentToWrite},
+          );
+          try {
+            await _writeAtomicTextFile(note.file, contentToWrite);
+          } catch (_) {}
+        } else {
+          await _writeAtomicTextFile(note.file, contentToWrite);
+        }
         await clearEmergencyDraft(path);
         final idx = _notes.indexWhere((n) => n.title == note.title);
         if (idx != -1) {
@@ -463,20 +558,44 @@ class StorageVaultController extends ChangeNotifier {
     await refreshNotes();
   }
 
-  Future<void> setCustomNotesFolder(String? folderPath) async {
+  Future<void> setCustomNotesFolder(String? folderPath, {String? displayName}) async {
     final prefs = await SharedPreferences.getInstance();
+    final appDocDir = await getApplicationDocumentsDirectory();
     if (folderPath == null || folderPath.trim().isEmpty) {
       _customFolderPath = null;
+      _linkedFolderName = null;
       await prefs.remove('rukn_custom_folder_path');
-      final appDocDir = await getApplicationDocumentsDirectory();
+      await prefs.remove('rukn_custom_folder_name');
+      _notesDir = Directory(p.join(appDocDir.path, notesFolderName));
+    } else if (folderPath.trim().startsWith('content://')) {
+      final uri = folderPath.trim();
+      _customFolderPath = uri;
+      String resolvedName = displayName ?? '';
+      if (resolvedName.isEmpty) {
+        try {
+          resolvedName = (await _nativeChannel.invokeMethod<String>(
+                'getFolderDisplayName',
+                {'uri': uri},
+              )) ??
+              '';
+        } catch (_) {}
+      }
+      _linkedFolderName = resolvedName.isNotEmpty ? resolvedName : 'مجلد مرتبط';
+      await prefs.setString('rukn_custom_folder_path', uri);
+      await prefs.setString('rukn_custom_folder_name', _linkedFolderName!);
       _notesDir = Directory(p.join(appDocDir.path, notesFolderName));
     } else {
       final dir = Directory(folderPath.trim());
       if (await dir.exists()) {
         _customFolderPath = dir.path;
+        _linkedFolderName = p.basename(dir.path);
         await prefs.setString('rukn_custom_folder_path', dir.path);
+        await prefs.setString('rukn_custom_folder_name', _linkedFolderName!);
         _notesDir = dir;
       }
+    }
+    if (!await _notesDir.exists()) {
+      await _notesDir.create(recursive: true);
     }
     _safeVaultDir = Directory(p.join(_notesDir.path, safeVaultFolderName));
     if (!await _safeVaultDir.exists()) {
@@ -490,7 +609,7 @@ class StorageVaultController extends ChangeNotifier {
       final picked = await _nativeChannel.invokeMethod<String>('pickFolderPath');
       if (picked != null && picked.trim().isNotEmpty) {
         await setCustomNotesFolder(picked);
-        return picked;
+        return linkedFolderDisplayName;
       }
     } catch (_) {}
     return null;
@@ -535,12 +654,26 @@ class StorageVaultController extends ChangeNotifier {
     final cleanNew = _sanitizeTitle(newRawTitle);
     if (cleanNew == note.title) return note;
 
-    final targetPath = p.join(_notesDir.path, '$cleanNew.txt');
-    if (await File(targetPath).exists()) {
-      throw Exception('يوجد ملف آخر بنفس الاسم');
+    final treeDocUri = _treeDocUris[note.file.path];
+    File renamedFile = note.file;
+    if (treeDocUri != null) {
+      if (_notes.any((n) => n.title.toLowerCase() == cleanNew.toLowerCase())) {
+        throw Exception('يوجد ملف آخر بنفس الاسم');
+      }
+      final newDocUri = await _nativeChannel.invokeMethod<String>(
+        'renameTreeTextFile',
+        {'docUri': treeDocUri, 'newName': '$cleanNew.txt'},
+      );
+      if (newDocUri == null || newDocUri.isEmpty) {
+        throw Exception('تعذر إعادة تسمية الملف في المجلد المرتبط');
+      }
+    } else {
+      final targetPath = p.join(_notesDir.path, '$cleanNew.txt');
+      if (await File(targetPath).exists()) {
+        throw Exception('يوجد ملف آخر بنفس الاسم');
+      }
+      renamedFile = await note.file.rename(targetPath);
     }
-
-    final renamedFile = await note.file.rename(targetPath);
 
     if (_pinnedTitles.remove(note.title)) {
       _pinnedTitles.add(cleanNew);
@@ -663,7 +796,15 @@ class StorageVaultController extends ChangeNotifier {
       await createSafeBackup(note);
     } catch (_) {}
 
-    if (await note.file.exists()) {
+    final treeDocUri = _treeDocUris[note.file.path];
+    if (treeDocUri != null) {
+      try {
+        await _nativeChannel.invokeMethod<bool>(
+          'deleteTreeTextFile',
+          {'docUri': treeDocUri},
+        );
+      } catch (_) {}
+    } else if (await note.file.exists()) {
       await note.file.delete();
     }
     _pinnedTitles.remove(note.title);
