@@ -910,7 +910,7 @@ class _EditorScreenState extends State<EditorScreen>
                     ),
                     icon: const Icon(Icons.add_task_rounded, size: 18),
                     label: Text(
-                      'إدراج المجموع في المذكرة',
+                      'إدراج المجموع في الملف',
                       style: TextStyle(
                         fontFamily: s.fontFamily,
                         fontWeight: FontWeight.w800,
@@ -952,7 +952,7 @@ class _EditorScreenState extends State<EditorScreen>
             ),
             const SizedBox(height: 8),
             Text(
-              'سيتم تفريغ محتوى المذكرة بالكامل (يمكنك التراجع عبر زر التراجع فوراً).',
+              'سيتم تفريغ محتوى الملف بالكامل (يمكنك التراجع عبر زر التراجع فوراً).',
               style: TextStyle(
                 fontFamily: s.fontFamily,
                 fontSize: 13.5,
@@ -1199,9 +1199,9 @@ class _EditorScreenState extends State<EditorScreen>
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 5),
 
-              // زر البحث داخل المستند (رمز فقط في الوضع الاحترافي)
+              // زر البحث داخل الملف (رمز فقط في الوضع الاحترافي)
               if (!s.isSimpleUi) ...[
                 RuknSpringButton(
                   onTap: () {
@@ -1209,31 +1209,31 @@ class _EditorScreenState extends State<EditorScreen>
                     setState(() => _showInNoteSearch = !_showInNoteSearch);
                   },
                   child: Container(
-                    width: 32,
-                    height: 32,
+                    width: 28,
+                    height: 28,
                     decoration: BoxDecoration(
                       color: _showInNoteSearch
                           ? s.accentColor
                           : Colors.white.withOpacity(0.14),
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: s.accentColor.withOpacity(0.50)),
                     ),
                     child: Icon(
                       Icons.search_rounded,
-                      size: 16,
+                      size: 14.5,
                       color: _showInNoteSearch ? const Color(0xFF111827) : Colors.white,
                     ),
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
               ],
 
-              // كبسولة التكبير والتصغير بحجم موزون [ + | 100% | - ]
+              // كبسولة التكبير والتصغير بحجم رشيق لا يزاحم العنوان [ + | 100% | - ]
               Container(
-                height: 32,
+                height: 26,
                 decoration: BoxDecoration(
                   color: Colors.black.withOpacity(0.20),
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: s.accentColor.withOpacity(0.42),
                     width: 0.9,
@@ -1244,7 +1244,7 @@ class _EditorScreenState extends State<EditorScreen>
                   children: [
                     InkWell(
                       borderRadius: const BorderRadius.horizontal(
-                        right: Radius.circular(8),
+                        right: Radius.circular(7),
                       ),
                       onTap: () {
                         RuknHaptics.selection();
@@ -1253,11 +1253,11 @@ class _EditorScreenState extends State<EditorScreen>
                         });
                       },
                       child: const SizedBox(
-                        width: 26,
-                        height: 32,
+                        width: 21,
+                        height: 26,
                         child: Icon(
                           Icons.add_rounded,
-                          size: 15,
+                          size: 13,
                           color: Colors.white,
                         ),
                       ),
@@ -1268,13 +1268,13 @@ class _EditorScreenState extends State<EditorScreen>
                         setState(() => _zoomFactor = 1.0);
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
                         alignment: Alignment.center,
                         child: Text(
                           '$zoomPct%',
                           style: TextStyle(
                             fontFamily: s.fontFamily,
-                            fontSize: 11,
+                            fontSize: 10,
                             fontWeight: FontWeight.w800,
                             color: s.accentColor,
                           ),
@@ -1283,7 +1283,7 @@ class _EditorScreenState extends State<EditorScreen>
                     ),
                     InkWell(
                       borderRadius: const BorderRadius.horizontal(
-                        left: Radius.circular(8),
+                        left: Radius.circular(7),
                       ),
                       onTap: () {
                         RuknHaptics.selection();
@@ -1292,11 +1292,11 @@ class _EditorScreenState extends State<EditorScreen>
                         });
                       },
                       child: const SizedBox(
-                        width: 26,
-                        height: 32,
+                        width: 21,
+                        height: 26,
                         child: Icon(
                           Icons.remove_rounded,
-                          size: 15,
+                          size: 13,
                           color: Colors.white,
                         ),
                       ),
@@ -1307,7 +1307,7 @@ class _EditorScreenState extends State<EditorScreen>
 
               // زر التحويل لقائمة مهام (رمز فقط في الوضع الاحترافي)
               if (!s.isSimpleUi) ...[
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 RuknSpringButton(
                   onTap: () async {
                     RuknHaptics.selection();
@@ -1325,30 +1325,30 @@ class _EditorScreenState extends State<EditorScreen>
                         s,
                         _isChecklistMode
                             ? 'تم التبديل إلى وضع قائمة المهام والمشتريات'
-                            : 'تم التبديل إلى وضع المفكرة النصية',
+                            : 'تم التبديل إلى وضع الملف النصي',
                       );
                     }
                   },
                   child: Container(
-                    width: 32,
-                    height: 32,
+                    width: 28,
+                    height: 28,
                     decoration: BoxDecoration(
                       color: _isChecklistMode
                           ? s.accentColor
                           : Colors.white.withOpacity(0.14),
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: s.accentColor.withOpacity(0.55)),
                     ),
                     child: Icon(
                       Icons.checklist_rtl_rounded,
-                      size: 16,
+                      size: 14.5,
                       color: _isChecklistMode ? const Color(0xFF111827) : Colors.white,
                     ),
                   ),
                 ),
               ],
 
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               // زر التبديل بين القراءة والتحرير أو القائمة (رمز ونص)
               RuknSpringButton(
                 onTap: () {
@@ -1367,14 +1367,14 @@ class _EditorScreenState extends State<EditorScreen>
                   }
                 },
                 child: Container(
-                  height: 32,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  height: 28,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   decoration: BoxDecoration(
                     color: ((_isChecklistMode && _editChecklistAsText) ||
                             (!_isChecklistMode && _isEditMode))
                         ? s.accentColor
                         : Colors.white.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: s.accentColor.withOpacity(0.6),
                     ),
@@ -1390,20 +1390,20 @@ class _EditorScreenState extends State<EditorScreen>
                             : (_isEditMode
                                 ? Icons.visibility_outlined
                                 : Icons.edit_note_rounded),
-                        size: 15,
+                        size: 14,
                         color: ((_isChecklistMode && _editChecklistAsText) ||
                                 (!_isChecklistMode && _isEditMode))
                             ? const Color(0xFF111827)
                             : Colors.white,
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 3),
                       Text(
                         _isChecklistMode
                             ? (_editChecklistAsText ? 'القائمة' : 'تحرير')
                             : (_isEditMode ? 'قراءة' : 'تحرير'),
                         style: TextStyle(
                           fontFamily: s.fontFamily,
-                          fontSize: 11.5,
+                          fontSize: 11,
                           fontWeight: FontWeight.w800,
                           color: ((_isChecklistMode && _editChecklistAsText) ||
                                   (!_isChecklistMode && _isEditMode))
@@ -1434,6 +1434,7 @@ class _EditorScreenState extends State<EditorScreen>
           Expanded(
             child: Container(
               height: 38,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: s.bgColor,
                 borderRadius: BorderRadius.circular(10),
@@ -1442,13 +1443,17 @@ class _EditorScreenState extends State<EditorScreen>
               child: TextField(
                 controller: _inNoteSearchCtrl,
                 autofocus: true,
+                maxLines: 1,
+                textAlignVertical: TextAlignVertical.center,
                 style: TextStyle(
                   fontFamily: s.fontFamily,
                   fontSize: 13.5,
+                  height: 1.2,
                   color: s.textMainColor,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'ابحث داخل هذه المذكرة...',
+                  isDense: true,
+                  hintText: 'ابحث داخل هذا الملف...',
                   hintStyle: TextStyle(
                     fontFamily: s.fontFamily,
                     fontSize: 12.5,
@@ -1456,11 +1461,18 @@ class _EditorScreenState extends State<EditorScreen>
                   ),
                   prefixIcon: Icon(
                     Icons.search_rounded,
-                    size: 18,
+                    size: 17,
                     color: s.accentInkColor,
                   ),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 34,
+                    minHeight: 36,
+                  ),
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 0,
+                  ),
                 ),
               ),
             ),
@@ -2015,7 +2027,7 @@ class _EditorScreenState extends State<EditorScreen>
                   padding: const EdgeInsets.only(top: 60),
                   child: Center(
                     child: Text(
-                      'المذكرة فارغة — اضغط على زر "تحرير" في الأعلى أو انقر مرتين للكتابة',
+                      'الملف فارغ — اضغط على زر "تحرير" في الأعلى أو انقر مرتين للكتابة',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: s.fontFamily,
@@ -2118,7 +2130,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   Widget _buildBottomStatsBar() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
       decoration: BoxDecoration(
         color: s.cardColor,
         border: Border(top: BorderSide(color: s.borderColor)),
@@ -2133,9 +2145,9 @@ class _EditorScreenState extends State<EditorScreen>
                 '${stats.words} كلمة  •  ${stats.characters} حرف  •  ${stats.lines} سطر',
                 style: TextStyle(
                   fontFamily: s.fontFamily,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: s.textSubColor,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w500,
+                  color: s.textSubColor.withOpacity(0.70),
                 ),
               ),
             ),
@@ -2155,19 +2167,19 @@ class _EditorScreenState extends State<EditorScreen>
                   }
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   child: Text(
                     'بطاقة اقتباس',
                     style: TextStyle(
                       fontFamily: s.fontFamily,
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: FontWeight.w800,
                       color: s.accentInkTextColor,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
             ],
             ValueListenableBuilder<bool>(
               valueListenable: _isSavingNotifier,
@@ -2178,17 +2190,17 @@ class _EditorScreenState extends State<EditorScreen>
                     isSaving
                         ? Icons.sync_rounded
                         : Icons.check_circle_outline_rounded,
-                    size: 13.5,
+                    size: 11.5,
                     color: isSaving ? s.accentColor : const Color(0xFF16A34A),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 3),
                   Text(
                     isSaving ? 'جارٍ الحفظ...' : 'محفوظ تلقائياً',
                     style: TextStyle(
                       fontFamily: s.fontFamily,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: s.textSubColor,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w500,
+                      color: s.textSubColor.withOpacity(0.70),
                     ),
                   ),
                 ],

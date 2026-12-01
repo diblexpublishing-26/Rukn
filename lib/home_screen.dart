@@ -176,7 +176,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'مذكرة نصية جديدة',
+                          'ملف جديد',
                           style: TextStyle(
                             fontFamily: s.fontFamily,
                             fontSize: 17,
@@ -198,7 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                     decoration: InputDecoration(
-                      labelText: 'عنوان المذكرة',
+                      labelText: 'عنوان الملف',
                       hintText: 'مثال: أفكار وملاحظات اليوم...',
                       labelStyle: TextStyle(
                         fontFamily: s.fontFamily,
@@ -261,7 +261,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  'مذكرة نصية',
+                                  'ملف نصي',
                                   style: TextStyle(
                                     fontFamily: s.fontFamily,
                                     fontSize: 12.5,
@@ -400,7 +400,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           onPressed: () async {
-                            final prefix = isChecklist ? 'قائمة' : 'مذكرة';
+                            final prefix = isChecklist ? 'قائمة' : 'ملف';
                             final rawTitle = titleCtrl.text.trim().isEmpty
                                 ? '$prefix ${DateFormat('yyyy-MM-dd').format(DateTime.now())}'
                                 : titleCtrl.text.trim();
@@ -1116,19 +1116,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
 
-                // 3. وضع قائمة المهام والمشتريات
-                _buildOptionTile(
-                  icon: Icons.checklist_rounded,
-                  title: note.isChecklist
-                      ? 'تحويل إلى مذكرة نصية عادية'
-                      : 'تحويل إلى قائمة مهام ومشتريات',
-                  onTap: () async {
-                    Navigator.of(ctx).pop();
-                    await v.toggleChecklistMode(note);
-                  },
-                ),
-
-                // 4. إعادة تسمية الملف
+                // 3. إعادة تسمية الملف
                 _buildOptionTile(
                   icon: Icons.drive_file_rename_outline_rounded,
                   title: 'إعادة تسمية الملف',
@@ -1138,7 +1126,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
 
-                // 5. إنشاء نسخة مكررة
+                // 4. مشاركة الملف
+                _buildOptionTile(
+                  icon: Icons.ios_share_rounded,
+                  title: 'مشاركة الملف',
+                  onTap: () async {
+                    Navigator.of(ctx).pop();
+                    await _showShareOptionsDialog(note);
+                  },
+                ),
+
+                // 5. قائمة مهام ومشتريات / ملف نصي عادي
+                _buildOptionTile(
+                  icon: Icons.checklist_rounded,
+                  title: note.isChecklist
+                      ? 'ملف نصي عادي'
+                      : 'قائمة مهام ومشتريات',
+                  onTap: () async {
+                    Navigator.of(ctx).pop();
+                    await v.toggleChecklistMode(note);
+                  },
+                ),
+
+                // 6. إنشاء نسخة مكررة
                 _buildOptionTile(
                   icon: Icons.copy_all_rounded,
                   title: 'إنشاء نسخة مكررة',
@@ -1155,10 +1165,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
 
-                // 6. إنشاء نسخة آمنة فورية
+                // 7. إنشاء نسخة آمنة
                 _buildOptionTile(
                   icon: Icons.shield_outlined,
-                  title: 'إنشاء نسخة آمنة فورية',
+                  title: 'إنشاء نسخة آمنة',
                   onTap: () async {
                     Navigator.of(ctx).pop();
                     await v.createSafeBackup(note);
@@ -1172,23 +1182,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
 
-                // 7. تصفح واسترجاع النسخ الآمنة
+                // 8. تصفح واسترجاع النسخ الآمنة
                 _buildOptionTile(
                   icon: Icons.history_rounded,
                   title: 'تصفح واسترجاع النسخ الآمنة',
                   onTap: () async {
                     Navigator.of(ctx).pop();
                     await _showSafeBackupsBrowser(note);
-                  },
-                ),
-
-                // 8. مشاركة الملف أو تصدير بطاقة
-                _buildOptionTile(
-                  icon: Icons.ios_share_rounded,
-                  title: 'مشاركة الملف أو تصدير بطاقة فاخرة',
-                  onTap: () async {
-                    Navigator.of(ctx).pop();
-                    await _showShareOptionsDialog(note);
                   },
                 ),
 
@@ -1607,20 +1607,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            if (!s.isSimpleUi)
-              _buildOptionTile(
-                icon: Icons.photo_size_select_actual_outlined,
-                title: 'تصميم بطاقة اقتباس (انستغرام / واتساب)',
-                onTap: () async {
-                  Navigator.of(ctx).pop();
-                  await showRuknShareCardStudio(
-                    context: context,
-                    settings: s,
-                    noteTitle: note.title,
-                    noteContent: note.content,
-                  );
-                },
-              ),
             _buildOptionTile(
               icon: Icons.subject_rounded,
               title: 'مشاركة كنص مباشر',
@@ -1641,6 +1627,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (await file.exists()) {
                   await Share.shareXFiles(
                     [XFile(file.path, mimeType: 'text/plain')],
+                    subject: note.title,
+                  );
+                } else {
+                  final tmpDir = Directory.systemTemp;
+                  final tmpFile = File('${tmpDir.path}/${note.title}.txt');
+                  await tmpFile.writeAsString(note.content);
+                  await Share.shareXFiles(
+                    [XFile(tmpFile.path, mimeType: 'text/plain')],
                     subject: note.title,
                   );
                 }
@@ -1777,7 +1771,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'يجمع كافة مذكراتك النصية ونسخك الآمنة في ملف مضغوط واحد (.zip) لحفظه في الهاتف أو إرساله سحابياً:',
+              'يجمع كافة ملفاتك النصية ونسخك الآمنة في ملف مضغوط واحد (.zip) لحفظه في الهاتف أو إرساله سحابياً:',
               style: TextStyle(
                 fontFamily: s.fontFamily,
                 fontSize: 13,
@@ -1889,7 +1883,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: s.textMainColor,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'ابحث في عناوين ومحتوى مذكراتك...',
+                          hintText: 'ابحث في عناوين ومحتوى ملفاتك...',
                           hintStyle: TextStyle(
                             fontFamily: s.fontFamily,
                             fontSize: 13,
@@ -1973,7 +1967,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             const SizedBox(height: 6),
 
-            // 4. قائمة المذكرات
+            // 4. قائمة الملفات
             Expanded(
               child: v.isLoading
                   ? Center(
@@ -2460,7 +2454,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: s.textMainColor,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'ابحث في مذكراتك بهدوء...',
+                    hintText: 'ابحث في ملفاتك',
                     hintStyle: TextStyle(
                       fontFamily: s.fontFamily,
                       fontSize: 13.5,
@@ -2517,7 +2511,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Container(
                           alignment: Alignment.center,
                           child: Text(
-                            '+ ترتيب',
+                            'ترتيب المجلدات',
                             style: TextStyle(
                               fontFamily: s.fontFamily,
                               fontSize: 12.5,
@@ -2595,98 +2589,65 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSimpleNoteRow(RuknNoteFile note) {
     final dateStr = DateFormat('yyyy/MM/dd').format(note.lastModified);
-    final snippet = _searchQuery.isNotEmpty
-        ? SmartArabicEngine.extractSearchSnippet(note.content, _searchQuery)
-        : (note.content.trim().isEmpty
-            ? 'صفحة فارغة جاهزة للكتابة...'
-            : note.content.trim().replaceAll('\n', ' '));
 
     return InkWell(
       onTap: () => _openNote(note),
       onLongPress: () => _showFileOptionsMenu(note),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            if (note.isPinned) ...[
+              Icon(
+                Icons.push_pin_rounded,
+                size: 14,
+                color: s.accentInkColor,
+              ),
+              const SizedBox(width: 6),
+            ],
+            if (note.isChecklist) ...[
+              Icon(
+                Icons.checklist_rtl_rounded,
+                size: 15,
+                color: s.primaryInkColor,
+              ),
+              const SizedBox(width: 6),
+            ],
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (note.isPinned) ...[
-                        Icon(
-                          Icons.push_pin_rounded,
-                          size: 14,
-                          color: s.accentInkColor,
-                        ),
-                        const SizedBox(width: 5),
-                      ],
-                      if (note.isChecklist) ...[
-                        Icon(
-                          Icons.checklist_rtl_rounded,
-                          size: 15,
-                          color: s.primaryInkColor,
-                        ),
-                        const SizedBox(width: 5),
-                      ],
-                      Expanded(
-                        child: Text(
-                          note.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: s.fontFamily,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: s.textMainColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    snippet,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: s.fontFamily,
-                      fontSize: 13,
-                      height: 1.5,
-                      color: s.textSubColor,
-                    ),
-                  ),
-                ],
+              child: Text(
+                note.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: s.fontFamily,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: s.textMainColor,
+                ),
               ),
             ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  dateStr,
-                  style: TextStyle(
-                    fontFamily: s.fontFamily,
-                    fontSize: 11,
-                    color: s.textSubColor.withOpacity(0.8),
-                  ),
+            const SizedBox(width: 10),
+            Text(
+              dateStr,
+              style: TextStyle(
+                fontFamily: s.fontFamily,
+                fontSize: 11,
+                color: s.textSubColor.withOpacity(0.75),
+              ),
+            ),
+            const SizedBox(width: 4),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _showFileOptionsMenu(note),
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: Icon(
+                  Icons.more_vert_rounded,
+                  size: 19,
+                  color: s.textSubColor,
                 ),
-                const SizedBox(height: 6),
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => _showFileOptionsMenu(note),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      Icons.more_vert_rounded,
-                      size: 19,
-                      color: s.textSubColor,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
@@ -2710,8 +2671,8 @@ class _HomeScreenState extends State<HomeScreen> {
         itemCount: allTabs.length + 1,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (_, idx) {
-          // أول عنصر: إدارة وتعديل المجلدات (ظاهر دائماً دون تمرير الشريط)
-          if (idx == 0) {
+          // آخر عنصر (أقصى اليسار): ترتيب المجلدات — موحّد مع الوضع البسيط
+          if (idx == allTabs.length) {
             return GestureDetector(
               onTap: () {
                 RuknHaptics.light();
@@ -2728,7 +2689,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 child: Text(
-                  '+ تعديل المجلدات',
+                  'ترتيب المجلدات',
                   style: TextStyle(
                     fontFamily: s.fontFamily,
                     fontSize: 12,
@@ -2740,7 +2701,7 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }
 
-          final tab = allTabs[idx - 1];
+          final tab = allTabs[idx];
           final selected = _selectedCategory == tab;
           final isCustom = tab != 'الكل' && tab != 'المثبتة' && tab != 'قوائم المهام';
 
@@ -2788,7 +2749,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final snippet = _searchQuery.isNotEmpty
         ? SmartArabicEngine.extractSearchSnippet(note.content, _searchQuery)
         : (note.content.trim().isEmpty
-            ? 'مذكرة فارغة — اضغط للكتابة...'
+            ? 'ملف فارغ — اضغط للكتابة...'
             : note.content.trim().replaceAll('\n', ' '));
 
     return RuknSpringButton(
@@ -3000,7 +2961,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(
               _searchQuery.isNotEmpty
                   ? 'لا توجد نتائج مطابقة لبحثك'
-                  : 'لا توجد مذكرات في هذا القسم',
+                  : 'لا توجد ملفات في هذا القسم',
               style: TextStyle(
                 fontFamily: s.fontFamily,
                 fontSize: 16,

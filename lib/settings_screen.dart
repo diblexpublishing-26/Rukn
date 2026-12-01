@@ -314,14 +314,13 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                           Row(
                             children: [
                               Expanded(
-                                child: Text(
-                                  'واجهة البرنامج',
-                                  style: TextStyle(
-                                    fontFamily: s.fontFamily,
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: s.textMainColor,
-                                  ),
+                                child: _buildTitleWithHelp(
+                                  s: s,
+                                  title: 'واجهة البرنامج',
+                                  helpTitle: 'الفرق بين الواجهتين',
+                                  helpBody:
+                                      '• الواجهة البسيطة: شاشة هادئة خالية من الزحمة، تعرض عنوان الملف وتاريخه فقط مع محرر مبسّط بالأساسيات.\n\n'
+                                      '• الواجهة الاحترافية: تعرض مقتطف النص وعدد الكلمات، وأزرار البحث داخل الملف، وقوائم المهام، واستوديو بطاقات الاقتباس.',
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -350,15 +349,6 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                                 ),
                               ),
                             ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'البسيطة هادئة وخالية من الزحمة، والاحترافية تعرض التفاصيل والأزرار الكاملة.',
-                            style: TextStyle(
-                              fontFamily: s.fontFamily,
-                              fontSize: 11.5,
-                              color: s.textSubColor,
-                            ),
                           ),
                           const Divider(height: 18),
                           _buildDropdownRow(
@@ -596,7 +586,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                           _buildTextField(
                             s: s,
                             controller: _signatureCtrl,
-                            label: 'نص التوقيع (يُدرج بضغطة زر في المحرر)',
+                            label: 'نص التوقيع',
                             hint: 'مثال: بقلم أبو عبدالله بن محمد...',
                           ),
                           const SizedBox(height: 12),
@@ -634,29 +624,21 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                               s: s,
                               title: 'مجلد الملفات النصية (.txt)',
                               icon: Icons.folder_open_rounded,
+                              helpTitle: 'ربط مجلد الملفات النصية',
+                              helpBody:
+                                  'يمكنك اختيار أي مجلد في ذاكرة جهازك يحتوي على ملفات (.txt) لتظهر هنا وتُعدّل وتُحفظ مباشرة في مسارها الأصلي دون تكرار.\n\n'
+                                  'كما يمكنك تبديل المجلد أو العودة للمجلد الداخلي الافتراضي في أي وقت.',
                               children: [
                                 Text(
-                                  v.hasLinkedCustomFolder
-                                      ? 'المجلد المرتبط حالياً: ${v.linkedFolderDisplayName}'
-                                      : 'الوضع الحالي: ${v.linkedFolderDisplayName}',
+                                  'المجلد الحالي: ${v.linkedFolderDisplayName} (${v.notes.length} ملف)',
                                   style: TextStyle(
                                     fontFamily: s.fontFamily,
                                     fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: s.textMainColor,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'عدد الملفات النصية الظاهرة حالياً: ${v.notes.length} ملف — يتم التعديل والحفظ مباشرة في المسار نفسه.',
-                                  style: TextStyle(
-                                    fontFamily: s.fontFamily,
-                                    fontSize: 12,
-                                    height: 1.45,
-                                    color: s.textSubColor,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 10),
                                 ElevatedButton.icon(
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: s.primaryColor,
@@ -873,11 +855,132 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
     );
   }
 
+  void _showHelpModal(AppSettingsController s, String title, String body) {
+    showRuknModalDialog(
+      context: context,
+      settings: s,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.help_outline_rounded, color: s.accentInkColor, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontFamily: s.fontFamily,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: s.textMainColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              body,
+              style: TextStyle(
+                fontFamily: s.fontFamily,
+                fontSize: 13,
+                height: 1.65,
+                color: s.textSubColor,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(
+                  'حسناً',
+                  style: TextStyle(
+                    fontFamily: s.fontFamily,
+                    fontWeight: FontWeight.w800,
+                    color: s.primaryInkColor,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTitleWithHelp({
+    required AppSettingsController s,
+    required String title,
+    required String helpTitle,
+    required String helpBody,
+    TextStyle? textStyle,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Flexible(
+          child: Text(
+            title,
+            style: textStyle ??
+                TextStyle(
+                  fontFamily: s.fontFamily,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: s.textMainColor,
+                ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Transform.translate(
+          offset: const Offset(0, -5),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              RuknHaptics.light();
+              _showHelpModal(s, helpTitle, helpBody);
+            },
+            child: Container(
+              width: 17,
+              height: 17,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: s.primaryColor.withOpacity(0.10),
+                border: Border.all(
+                  color: s.accentColor.withOpacity(0.65),
+                  width: 0.9,
+                ),
+              ),
+              child: Text(
+                '؟',
+                style: TextStyle(
+                  fontFamily: s.fontFamily,
+                  fontSize: 10,
+                  height: 1.0,
+                  fontWeight: FontWeight.w900,
+                  color: s.accentInkTextColor,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildSectionCard({
     required AppSettingsController s,
     required String title,
     required IconData icon,
     required List<Widget> children,
+    String? helpTitle,
+    String? helpBody,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -900,14 +1003,29 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
             children: [
               Icon(icon, color: s.primaryInkColor, size: 20),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  fontFamily: s.fontFamily,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: s.primaryInkColor,
-                ),
+              Expanded(
+                child: (helpTitle != null && helpBody != null)
+                    ? _buildTitleWithHelp(
+                        s: s,
+                        title: title,
+                        helpTitle: helpTitle,
+                        helpBody: helpBody,
+                        textStyle: TextStyle(
+                          fontFamily: s.fontFamily,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: s.primaryInkColor,
+                        ),
+                      )
+                    : Text(
+                        title,
+                        style: TextStyle(
+                          fontFamily: s.fontFamily,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: s.primaryInkColor,
+                        ),
+                      ),
               ),
             ],
           ),
