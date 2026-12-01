@@ -200,7 +200,7 @@ class _RuknShareCardStudioSheetState extends State<_RuknShareCardStudioSheet> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'استوديو بطاقات المشاركة',
+                  'استوديو بطاقة اقتباس',
                   style: TextStyle(
                     fontFamily: s.fontFamily,
                     fontSize: 16.5,

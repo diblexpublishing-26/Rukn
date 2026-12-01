@@ -39,6 +39,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   late bool _isEditMode;
   late bool _isChecklistMode;
+  bool _editChecklistAsText = false;
   final TextEditingController _checklistInputCtrl = TextEditingController();
   final FocusNode _checklistFocusNode = FocusNode();
   bool _isToolbarExpanded = true;
@@ -1042,7 +1043,8 @@ class _EditorScreenState extends State<EditorScreen>
             if (_showInNoteSearch) _buildInNoteSearchBar(),
 
             // 3. شريط أدوات التحرير الذكي (في وضع التحرير النصي)
-            if (!_isChecklistMode && _isEditMode) _buildCollapsibleSmartToolbar(),
+            if ((!_isChecklistMode || _editChecklistAsText) && _isEditMode)
+              _buildCollapsibleSmartToolbar(),
 
             // 4. مساحة القراءة / التحرير / قائمة المهام مع شريط التمرير غير المتعارض مع التحديد
             Expanded(
@@ -1061,7 +1063,7 @@ class _EditorScreenState extends State<EditorScreen>
                       thumbColor: s.accentColor.withOpacity(0.50),
                       child: Directionality(
                         textDirection: TextDirection.rtl,
-                        child: _isChecklistMode
+                        child: (_isChecklistMode && !_editChecklistAsText)
                             ? _noUiScale(_buildChecklistView(effectiveFontSize))
                             : (_isEditMode
                                 ? _noUiScale(_buildEditorView(effectiveFontSize))
@@ -1199,14 +1201,41 @@ class _EditorScreenState extends State<EditorScreen>
               ),
               const SizedBox(width: 6),
 
-              // كبسولة التكبير والتصغير المدمجة والصغيرة [ + | 100% | - ]
+              // زر البحث داخل المستند (رمز فقط في الوضع الاحترافي)
+              if (!s.isSimpleUi) ...[
+                RuknSpringButton(
+                  onTap: () {
+                    RuknHaptics.selection();
+                    setState(() => _showInNoteSearch = !_showInNoteSearch);
+                  },
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: _showInNoteSearch
+                          ? s.accentColor
+                          : Colors.white.withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: s.accentColor.withOpacity(0.50)),
+                    ),
+                    child: Icon(
+                      Icons.search_rounded,
+                      size: 16,
+                      color: _showInNoteSearch ? const Color(0xFF111827) : Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 5),
+              ],
+
+              // كبسولة التكبير والتصغير بحجم موزون [ + | 100% | - ]
               Container(
-                height: 30,
+                height: 32,
                 decoration: BoxDecoration(
                   color: Colors.black.withOpacity(0.20),
                   borderRadius: BorderRadius.circular(9),
                   border: Border.all(
-                    color: s.accentColor.withOpacity(0.40),
+                    color: s.accentColor.withOpacity(0.42),
                     width: 0.9,
                   ),
                 ),
@@ -1224,11 +1253,11 @@ class _EditorScreenState extends State<EditorScreen>
                         });
                       },
                       child: const SizedBox(
-                        width: 24,
-                        height: 30,
+                        width: 26,
+                        height: 32,
                         child: Icon(
                           Icons.add_rounded,
-                          size: 14,
+                          size: 15,
                           color: Colors.white,
                         ),
                       ),
@@ -1245,7 +1274,7 @@ class _EditorScreenState extends State<EditorScreen>
                           '$zoomPct%',
                           style: TextStyle(
                             fontFamily: s.fontFamily,
-                            fontSize: 10.5,
+                            fontSize: 11,
                             fontWeight: FontWeight.w800,
                             color: s.accentColor,
                           ),
@@ -1263,11 +1292,11 @@ class _EditorScreenState extends State<EditorScreen>
                         });
                       },
                       child: const SizedBox(
-                        width: 24,
-                        height: 30,
+                        width: 26,
+                        height: 32,
                         child: Icon(
                           Icons.remove_rounded,
-                          size: 14,
+                          size: 15,
                           color: Colors.white,
                         ),
                       ),
@@ -1275,91 +1304,117 @@ class _EditorScreenState extends State<EditorScreen>
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
 
-              // زر التحويل الفوري لوضع قائمة المهام والمشتريات
-              RuknSpringButton(
-                onTap: () async {
-                  RuknHaptics.selection();
-                  await v.toggleChecklistMode(widget.note);
-                  if (mounted) {
-                    setState(() {
-                      _isChecklistMode = !_isChecklistMode;
-                      if (_isChecklistMode) {
-                        _editorFocusNode.unfocus();
-                      }
-                    });
-                    showRuknToast(
-                      context,
-                      s,
-                      _isChecklistMode
-                          ? 'تم التبديل إلى وضع قائمة المهام والمشتريات'
-                          : 'تم التبديل إلى وضع المفكرة النصية',
-                    );
-                  }
-                },
-                child: Container(
-                  height: 30,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                    color: _isChecklistMode
-                        ? s.accentColor
-                        : Colors.white.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: s.accentColor.withOpacity(0.55)),
-                  ),
-                  child: Icon(
-                    Icons.checklist_rtl_rounded,
-                    size: 16,
-                    color: _isChecklistMode ? const Color(0xFF111827) : Colors.white,
-                  ),
-                ),
-              ),
-              if (!_isChecklistMode) ...[
-                const SizedBox(width: 6),
-                // زر التبديل بين وضع القراءة والتحرير
+              // زر التحويل لقائمة مهام (رمز فقط في الوضع الاحترافي)
+              if (!s.isSimpleUi) ...[
+                const SizedBox(width: 5),
                 RuknSpringButton(
-                  onTap: _toggleReadEditMode,
+                  onTap: () async {
+                    RuknHaptics.selection();
+                    await v.toggleChecklistMode(widget.note);
+                    if (mounted) {
+                      setState(() {
+                        _isChecklistMode = !_isChecklistMode;
+                        _editChecklistAsText = false;
+                        if (_isChecklistMode) {
+                          _editorFocusNode.unfocus();
+                        }
+                      });
+                      showRuknToast(
+                        context,
+                        s,
+                        _isChecklistMode
+                            ? 'تم التبديل إلى وضع قائمة المهام والمشتريات'
+                            : 'تم التبديل إلى وضع المفكرة النصية',
+                      );
+                    }
+                  },
                   child: Container(
-                    height: 30,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
-                      color: _isEditMode
+                      color: _isChecklistMode
                           ? s.accentColor
-                          : Colors.white.withOpacity(0.15),
+                          : Colors.white.withOpacity(0.14),
                       borderRadius: BorderRadius.circular(9),
-                      border: Border.all(
-                        color: s.accentColor.withOpacity(0.6),
-                      ),
+                      border: Border.all(color: s.accentColor.withOpacity(0.55)),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _isEditMode
-                              ? Icons.visibility_outlined
-                              : Icons.edit_note_rounded,
-                          size: 15,
-                          color:
-                              _isEditMode ? const Color(0xFF111827) : Colors.white,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _isEditMode ? 'قراءة' : 'تحرير',
-                          style: TextStyle(
-                            fontFamily: s.fontFamily,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: _isEditMode
-                                ? const Color(0xFF111827)
-                                : Colors.white,
-                          ),
-                        ),
-                      ],
+                    child: Icon(
+                      Icons.checklist_rtl_rounded,
+                      size: 16,
+                      color: _isChecklistMode ? const Color(0xFF111827) : Colors.white,
                     ),
                   ),
                 ),
               ],
+
+              const SizedBox(width: 6),
+              // زر التبديل بين القراءة والتحرير أو القائمة (رمز ونص)
+              RuknSpringButton(
+                onTap: () {
+                  if (_isChecklistMode) {
+                    RuknHaptics.selection();
+                    setState(() {
+                      _editChecklistAsText = !_editChecklistAsText;
+                      if (_editChecklistAsText) {
+                        _isEditMode = true;
+                      } else {
+                        _editorFocusNode.unfocus();
+                      }
+                    });
+                  } else {
+                    _toggleReadEditMode();
+                  }
+                },
+                child: Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: ((_isChecklistMode && _editChecklistAsText) ||
+                            (!_isChecklistMode && _isEditMode))
+                        ? s.accentColor
+                        : Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: s.accentColor.withOpacity(0.6),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _isChecklistMode
+                            ? (_editChecklistAsText
+                                ? Icons.checklist_rtl_rounded
+                                : Icons.edit_note_rounded)
+                            : (_isEditMode
+                                ? Icons.visibility_outlined
+                                : Icons.edit_note_rounded),
+                        size: 15,
+                        color: ((_isChecklistMode && _editChecklistAsText) ||
+                                (!_isChecklistMode && _isEditMode))
+                            ? const Color(0xFF111827)
+                            : Colors.white,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _isChecklistMode
+                            ? (_editChecklistAsText ? 'القائمة' : 'تحرير')
+                            : (_isEditMode ? 'قراءة' : 'تحرير'),
+                        style: TextStyle(
+                          fontFamily: s.fontFamily,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: ((_isChecklistMode && _editChecklistAsText) ||
+                                  (!_isChecklistMode && _isEditMode))
+                              ? const Color(0xFF111827)
+                              : Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -2063,7 +2118,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   Widget _buildBottomStatsBar() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       decoration: BoxDecoration(
         color: s.cardColor,
         border: Border(top: BorderSide(color: s.borderColor)),
@@ -2078,13 +2133,42 @@ class _EditorScreenState extends State<EditorScreen>
                 '${stats.words} كلمة  •  ${stats.characters} حرف  •  ${stats.lines} سطر',
                 style: TextStyle(
                   fontFamily: s.fontFamily,
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: s.textSubColor,
                 ),
               ),
             ),
             const Spacer(),
+            if (!s.isSimpleUi) ...[
+              InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: () async {
+                  await _flushSaveNow();
+                  if (mounted) {
+                    await showRuknShareCardStudio(
+                      context: context,
+                      settings: s,
+                      noteTitle: widget.note.title,
+                      noteContent: _textController.text,
+                    );
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Text(
+                    'بطاقة اقتباس',
+                    style: TextStyle(
+                      fontFamily: s.fontFamily,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: s.accentInkTextColor,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             ValueListenableBuilder<bool>(
               valueListenable: _isSavingNotifier,
               builder: (_, isSaving, __) => Row(
@@ -2094,7 +2178,7 @@ class _EditorScreenState extends State<EditorScreen>
                     isSaving
                         ? Icons.sync_rounded
                         : Icons.check_circle_outline_rounded,
-                    size: 14,
+                    size: 13.5,
                     color: isSaving ? s.accentColor : const Color(0xFF16A34A),
                   ),
                   const SizedBox(width: 4),

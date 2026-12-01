@@ -409,7 +409,7 @@ class GulfThemes {
     EditorToolDefinition(id: 'bullet_list', label: 'تعداد نقطي', icon: Icons.format_list_bulleted_rounded),
     EditorToolDefinition(id: 'divider', label: 'فاصل سطري', icon: Icons.horizontal_rule_rounded),
     EditorToolDefinition(id: 'search', label: 'بحث داخل المذكرة', icon: Icons.search_rounded),
-    EditorToolDefinition(id: 'share_card', label: 'بطاقة مشاركة', icon: Icons.auto_awesome_outlined),
+    EditorToolDefinition(id: 'share_card', label: 'بطاقة اقتباس', icon: Icons.auto_awesome_outlined),
     EditorToolDefinition(id: 'clear_all', label: 'تفريغ النص', icon: Icons.delete_sweep_outlined),
   ];
 

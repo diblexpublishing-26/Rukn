@@ -951,7 +951,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: s.textMainColor,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'التوقيع الشخصي على بطاقات المشاركة',
+                    labelText: 'التوقيع الشخصي على بطاقة الاقتباس',
                     hintText: 'مثال: بقلم أبو عبدالله بن محمد...',
                     filled: true,
                     fillColor: s.bgColor,
@@ -1607,19 +1607,20 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            _buildOptionTile(
-              icon: Icons.photo_size_select_actual_outlined,
-              title: 'تصميم بطاقة مشاركة فاخرة (انستغرام / واتساب)',
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                await showRuknShareCardStudio(
-                  context: context,
-                  settings: s,
-                  noteTitle: note.title,
-                  noteContent: note.content,
-                );
-              },
-            ),
+            if (!s.isSimpleUi)
+              _buildOptionTile(
+                icon: Icons.photo_size_select_actual_outlined,
+                title: 'تصميم بطاقة اقتباس (انستغرام / واتساب)',
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await showRuknShareCardStudio(
+                    context: context,
+                    settings: s,
+                    noteTitle: note.title,
+                    noteContent: note.content,
+                  );
+                },
+              ),
             _buildOptionTile(
               icon: Icons.subject_rounded,
               title: 'مشاركة كنص مباشر',
