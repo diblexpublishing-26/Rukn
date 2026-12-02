@@ -543,58 +543,121 @@ jobs:
           PYEOF
 
           mkdir -p assets/fonts
-          BASE_FONT_URL="https://raw.githubusercontent.com/google/fonts/main/ofl"
-          curl -L -s --retry 5 "$BASE_FONT_URL/amiri/Amiri-Regular.ttf" -o assets/fonts/Amiri-Regular.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/amiri/Amiri-Bold.ttf" -o assets/fonts/Amiri-Bold.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/cairo/Cairo%5Bslnt%2Cwght%5D.ttf" -o assets/fonts/Cairo-Regular.ttf
-          cp assets/fonts/Cairo-Regular.ttf assets/fonts/Cairo-Bold.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/tajawal/Tajawal-Regular.ttf" -o assets/fonts/Tajawal-Regular.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/tajawal/Tajawal-Bold.ttf" -o assets/fonts/Tajawal-Bold.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/almarai/Almarai-Regular.ttf" -o assets/fonts/Almarai-Regular.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/almarai/Almarai-Bold.ttf" -o assets/fonts/Almarai-Bold.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/scheherazadenew/ScheherazadeNew-Regular.ttf" -o assets/fonts/ScheherazadeNew-Regular.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/scheherazadenew/ScheherazadeNew-Bold.ttf" -o assets/fonts/ScheherazadeNew-Bold.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/readexpro/ReadexPro%5BHEXP%2Cwght%5D.ttf" -o assets/fonts/ReadexPro-Regular.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf" -o assets/fonts/IBMPlexSansArabic-Regular.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf" -o assets/fonts/IBMPlexSansArabic-Bold.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSansArabic-Regular.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" -o assets/fonts/NotoNaskhArabic-Regular.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/playpensansarabic/PlaypenSansArabic%5Bwght%5D.ttf" -o assets/fonts/PlaypenSansArabic.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/arefruqaa/ArefRuqaa-Regular.ttf" -o assets/fonts/ArefRuqaa-Regular.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/arefruqaa/ArefRuqaa-Bold.ttf" -o assets/fonts/ArefRuqaa-Bold.ttf
-          curl -L -s --retry 5 "$BASE_FONT_URL/reemkufi/ReemKufi%5Bwght%5D.ttf" -o assets/fonts/ReemKufi-Regular.ttf
+          python3 - << 'PYEOF'
+          import os, urllib.request
 
-          # Vertical centering: shift ascent/descent only (total line height unchanged, glyphs untouched).
-          # ArefRuqaa and ScheherazadeNew carry Reserved Font Names under the OFL and are NOT modified.
+          def is_valid_font(path):
+              if not os.path.exists(path) or os.path.getsize(path) < 4096:
+                  return False
+              with open(path, "rb") as f:
+                  hdr = f.read(4)
+              return hdr in (b"\x00\x01\x00\x00", b"OTTO", b"true", b"ttcf")
+
+          def fetch_first(dest, urls):
+              for u in urls:
+                  try:
+                      req = urllib.request.Request(u, headers={"User-Agent": "RuknBuilder/2.5.2"})
+                      with urllib.request.urlopen(req, timeout=25) as resp:
+                          data = resp.read()
+                      with open(dest, "wb") as out:
+                          out.write(data)
+                      if is_valid_font(dest):
+                          print(f"OK {dest} <- {u} ({len(data)} bytes)")
+                          return True
+                  except Exception as ex:
+                      print(f"Skip {u}: {ex}")
+              raise RuntimeError(f"Failed to download valid font for {dest}")
+
+          OFL = "https://raw.githubusercontent.com/google/fonts/main/ofl"
+          # 1. Tajawal (Default)
+          fetch_first("assets/fonts/Tajawal-Regular.ttf", [f"{OFL}/tajawal/Tajawal-Regular.ttf"])
+          fetch_first("assets/fonts/Tajawal-Bold.ttf", [f"{OFL}/tajawal/Tajawal-Bold.ttf"])
+          # 2. Cairo
+          fetch_first("assets/fonts/Cairo-Regular.ttf", [f"{OFL}/cairo/Cairo%5Bslnt%2Cwght%5D.ttf"])
+          # 3. Almarai
+          fetch_first("assets/fonts/Almarai-Regular.ttf", [f"{OFL}/almarai/Almarai-Regular.ttf"])
+          fetch_first("assets/fonts/Almarai-Bold.ttf", [f"{OFL}/almarai/Almarai-Bold.ttf"])
+          # 4. Readex Pro
+          fetch_first("assets/fonts/ReadexPro-Regular.ttf", [f"{OFL}/readexpro/ReadexPro%5BHEXP%2Cwght%5D.ttf"])
+          # 5. IBM Plex Sans Arabic
+          fetch_first("assets/fonts/IBMPlexSansArabic-Regular.ttf", [f"{OFL}/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf"])
+          fetch_first("assets/fonts/IBMPlexSansArabic-Bold.ttf", [f"{OFL}/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf"])
+          # 6. Noto Sans Arabic
+          fetch_first("assets/fonts/NotoSansArabic-Regular.ttf", [f"{OFL}/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf"])
+          # 7. Segoe UI Compat
+          fetch_first("assets/fonts/SegoeUICompat-Regular.ttf", [f"{OFL}/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf"])
+          fetch_first("assets/fonts/SegoeUICompat-Bold.ttf", [f"{OFL}/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf"])
+          # 8. Arial Compat
+          fetch_first("assets/fonts/ArialCompat-Regular.ttf", [f"{OFL}/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf"])
+          # 9. Amiri
+          fetch_first("assets/fonts/Amiri-Regular.ttf", [f"{OFL}/amiri/Amiri-Regular.ttf"])
+          fetch_first("assets/fonts/Amiri-Bold.ttf", [f"{OFL}/amiri/Amiri-Bold.ttf"])
+          # 10. Scheherazade New
+          fetch_first("assets/fonts/ScheherazadeNew-Regular.ttf", [f"{OFL}/scheherazadenew/ScheherazadeNew-Regular.ttf"])
+          fetch_first("assets/fonts/ScheherazadeNew-Bold.ttf", [f"{OFL}/scheherazadenew/ScheherazadeNew-Bold.ttf"])
+          # 11. Noto Naskh Arabic
+          fetch_first("assets/fonts/NotoNaskhArabic-Regular.ttf", [f"{OFL}/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf"])
+          # 12. Droid Arabic Naskh
+          fetch_first("assets/fonts/DroidNaskh-Regular.ttf", [
+              "https://raw.githubusercontent.com/jenskutilek/free-fonts/master/Droid/Droid%20Arabic%20Naskh/TTF/DroidNaskh-Regular.ttf",
+              "https://raw.githubusercontent.com/RPi-Distro/fonts-android/master/DroidNaskh-Regular.ttf",
+              f"{OFL}/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf",
+          ])
+          fetch_first("assets/fonts/DroidNaskh-Bold.ttf", [
+              "https://raw.githubusercontent.com/jenskutilek/free-fonts/master/Droid/Droid%20Arabic%20Naskh/TTF/DroidNaskh-Bold.ttf",
+              f"{OFL}/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf",
+          ])
+          # 13. Playpen Sans Arabic
+          fetch_first("assets/fonts/PlaypenSansArabic-Regular.ttf", [f"{OFL}/playpensansarabic/PlaypenSansArabic%5Bwght%5D.ttf"])
+          # 14. Aref Ruqaa
+          fetch_first("assets/fonts/ArefRuqaa-Regular.ttf", [f"{OFL}/arefruqaa/ArefRuqaa-Regular.ttf"])
+          fetch_first("assets/fonts/ArefRuqaa-Bold.ttf", [f"{OFL}/arefruqaa/ArefRuqaa-Bold.ttf"])
+          # 15. Reem Kufi
+          fetch_first("assets/fonts/ReemKufi-Regular.ttf", [f"{OFL}/reemkufi/ReemKufi%5Bwght%5D.ttf"])
+          # 16. Droid Arabic Kufi
+          fetch_first("assets/fonts/DroidKufi-Regular.ttf", [
+              "https://raw.githubusercontent.com/jenskutilek/free-fonts/master/Droid/Droid%20Arabic%20Kufi/TTF/DroidKufi-Regular.ttf",
+              "https://raw.githubusercontent.com/RPi-Distro/fonts-android/master/DroidKufi-Regular.ttf",
+              f"{OFL}/notokufiarabic/NotoKufiArabic%5Bwght%5D.ttf",
+          ])
+          fetch_first("assets/fonts/DroidKufi-Bold.ttf", [
+              "https://raw.githubusercontent.com/jenskutilek/free-fonts/master/Droid/Droid%20Arabic%20Kufi/TTF/DroidKufi-Bold.ttf",
+              f"{OFL}/notokufiarabic/NotoKufiArabic%5Bwght%5D.ttf",
+          ])
+          PYEOF
           pip install --quiet fonttools
           python3 - << 'PYEOF'
-          import json
-          from fontTools.ttLib import TTFont
-          K = {"Tajawal": 80, "Cairo": -112, "Almarai": -92, "ReadexPro": -150,
-               "IBMPlexSansArabic": -82, "NotoSansArabic": -108, "Amiri": -40,
-               "NotoNaskhArabic": -11, "ReemKufi": -135, "PlaypenSansArabic": -37}
           import glob, os
+          from fontTools.ttLib import TTFont
+          K = {
+              "Tajawal": 80,
+              "IBMPlexSansArabic": -82,
+              "SegoeUICompat": -82,
+              "NotoSansArabic": -108,
+              "ArialCompat": -108,
+          }
           for path in glob.glob("assets/fonts/*.ttf"):
               fam = os.path.basename(path).split("-")[0].replace(".ttf", "")
               if fam not in K:
                   continue
-              f = TTFont(path); o = f["OS/2"]; h = f["hhea"]
-              k = round(K[fam] * f["head"].unitsPerEm / 1000)
-              h.ascent += k; h.descent += k
-              o.sTypoAscender += k; o.sTypoDescender += k
-              o.usWinAscent += k; o.usWinDescent = max(0, o.usWinDescent - k)
-              f.save(path); print("centered", path, k)
+              try:
+                  f = TTFont(path); o = f["OS/2"]; h = f["hhea"]
+                  k = round(K[fam] * f["head"].unitsPerEm / 1000)
+                  h.ascent += k; h.descent += k
+                  o.sTypoAscender += k; o.sTypoDescender += k
+                  o.usWinAscent += k; o.usWinDescent = max(0, o.usWinDescent - k)
+                  f.save(path)
+                  print("centered", path, k)
+              except Exception as ex:
+                  print("skip center", path, ex)
           PYEOF
-
           cat << 'EOF' > pubspec.yaml
           name: rukn_app
-          description: "رُكن - المفكرة العربية الفاخرة"
+          description: "رُكن - المفكرة العربية والمنظم اليومي الفاخر"
           publish_to: 'none'
-          version: 2.5.1+28
-
+          version: 2.5.2+32
           environment:
             sdk: '>=3.2.0 <4.0.0'
-
           dependencies:
             flutter:
               sdk: flutter
@@ -608,40 +671,23 @@ jobs:
             hijri: ^3.0.1
             archive: ^3.6.1
             file_picker: ^8.0.7
-            uuid: ^4.4.0
-            wakelock_plus: ^1.2.5
-            package_info_plus: ^8.0.0
-
           flutter:
             uses-material-design: true
             assets:
               - assets/fonts/
-
             fonts:
-              - family: Amiri
-                fonts:
-                  - asset: assets/fonts/Amiri-Regular.ttf
-                  - asset: assets/fonts/Amiri-Bold.ttf
-                    weight: 700
-              - family: Cairo
-                fonts:
-                  - asset: assets/fonts/Cairo-Regular.ttf
-                  - asset: assets/fonts/Cairo-Bold.ttf
-                    weight: 700
               - family: Tajawal
                 fonts:
                   - asset: assets/fonts/Tajawal-Regular.ttf
                   - asset: assets/fonts/Tajawal-Bold.ttf
                     weight: 700
+              - family: Cairo
+                fonts:
+                  - asset: assets/fonts/Cairo-Regular.ttf
               - family: Almarai
                 fonts:
                   - asset: assets/fonts/Almarai-Regular.ttf
                   - asset: assets/fonts/Almarai-Bold.ttf
-                    weight: 700
-              - family: ScheherazadeNew
-                fonts:
-                  - asset: assets/fonts/ScheherazadeNew-Regular.ttf
-                  - asset: assets/fonts/ScheherazadeNew-Bold.ttf
                     weight: 700
               - family: ReadexPro
                 fonts:
@@ -654,12 +700,35 @@ jobs:
               - family: NotoSansArabic
                 fonts:
                   - asset: assets/fonts/NotoSansArabic-Regular.ttf
+              - family: SegoeUICompat
+                fonts:
+                  - asset: assets/fonts/SegoeUICompat-Regular.ttf
+                  - asset: assets/fonts/SegoeUICompat-Bold.ttf
+                    weight: 700
+              - family: ArialCompat
+                fonts:
+                  - asset: assets/fonts/ArialCompat-Regular.ttf
+              - family: Amiri
+                fonts:
+                  - asset: assets/fonts/Amiri-Regular.ttf
+                  - asset: assets/fonts/Amiri-Bold.ttf
+                    weight: 700
+              - family: ScheherazadeNew
+                fonts:
+                  - asset: assets/fonts/ScheherazadeNew-Regular.ttf
+                  - asset: assets/fonts/ScheherazadeNew-Bold.ttf
+                    weight: 700
               - family: NotoNaskhArabic
                 fonts:
                   - asset: assets/fonts/NotoNaskhArabic-Regular.ttf
+              - family: DroidArabicNaskh
+                fonts:
+                  - asset: assets/fonts/DroidNaskh-Regular.ttf
+                  - asset: assets/fonts/DroidNaskh-Bold.ttf
+                    weight: 700
               - family: PlaypenSansArabic
                 fonts:
-                  - asset: assets/fonts/PlaypenSansArabic.ttf
+                  - asset: assets/fonts/PlaypenSansArabic-Regular.ttf
               - family: ArefRuqaa
                 fonts:
                   - asset: assets/fonts/ArefRuqaa-Regular.ttf
@@ -668,8 +737,12 @@ jobs:
               - family: ReemKufi
                 fonts:
                   - asset: assets/fonts/ReemKufi-Regular.ttf
+              - family: DroidArabicKufi
+                fonts:
+                  - asset: assets/fonts/DroidKufi-Regular.ttf
+                  - asset: assets/fonts/DroidKufi-Bold.ttf
+                    weight: 700
           EOF
-
       - name: Configure Android Project, Luxury Icon & Native Bridge
         run: |
           cd build_workspace
@@ -754,8 +827,8 @@ jobs:
                   applicationId "com.rukn.app"
                   minSdkVersion 21
                   targetSdkVersion 34
-                  versionCode 28
-                  versionName "2.5.1"
+                  versionCode 32
+                  versionName "2.5.2"
               }
 
               signingConfigs {
@@ -877,13 +950,39 @@ jobs:
           </manifest>
           EOF
 
+          python3 - << 'PYEOF'
+          import os, re
+          for spath in [
+              "android/app/src/main/res/values/styles.xml",
+              "android/app/src/main/res/values-night/styles.xml",
+          ]:
+              if os.path.exists(spath):
+                  with open(spath, "r", encoding="utf-8") as f:
+                      sxml = f.read()
+                  if "android:colorAccent" not in sxml:
+                      sxml = re.sub(
+                          r'(<style[^>]*name="NormalTheme"[^>]*>)',
+                          r'\1\n        <item name="android:colorAccent">#172B4D</item>\n        <item name="android:colorControlActivated">#172B4D</item>',
+                          sxml,
+                      )
+                      with open(spath, "w", encoding="utf-8") as f:
+                          f.write(sxml)
+          PYEOF
+
           mkdir -p android/app/src/main/kotlin/com/rukn/app
           cat << 'EOF' > android/app/src/main/kotlin/com/rukn/app/MainActivity.kt
           package com.rukn.app
 
           import android.app.Activity
           import android.content.ContentValues
+          import android.content.Context
           import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.PorterDuff
+          import android.graphics.PorterDuffColorFilter
+          import android.graphics.Typeface
+          import android.graphics.drawable.Drawable
+          import android.graphics.drawable.GradientDrawable
           import android.net.Uri
           import android.os.Build
           import android.os.Environment
@@ -891,15 +990,38 @@ jobs:
           import android.provider.MediaStore
           import android.provider.OpenableColumns
           import android.speech.tts.TextToSpeech
+          import android.text.Editable
+          import android.text.InputType
+          import android.text.Layout
+          import android.text.Selection
+          import android.text.Spannable
+          import android.text.SpannableString
+          import android.text.TextWatcher
+          import android.text.method.ArrowKeyMovementMethod
+          import android.text.style.BackgroundColorSpan
+          import android.util.TypedValue
+          import android.view.ActionMode
+          import android.view.Gravity
+          import android.view.Menu
+          import android.view.MenuItem
+          import android.view.View
+          import android.view.ViewGroup
+          import android.view.WindowManager
+          import android.view.inputmethod.InputMethodManager
+          import android.widget.EditText
+          import android.widget.TextView
           import java.util.Locale
           import androidx.annotation.NonNull
+          import io.flutter.FlutterInjector
           import io.flutter.embedding.android.FlutterActivity
           import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.BinaryMessenger
           import io.flutter.plugin.common.MethodChannel
-          import java.io.BufferedReader
+          import io.flutter.plugin.common.StandardMessageCodec
+          import io.flutter.plugin.platform.PlatformView
+          import io.flutter.plugin.platform.PlatformViewFactory
           import java.io.File
           import java.io.FileOutputStream
-          import java.io.InputStreamReader
 
           class MainActivity: FlutterActivity() {
               private val CHANNEL = "com.rukn.app/native"
@@ -952,17 +1074,34 @@ jobs:
                       result.success("ok")
                   }
               }
+
               private var initialExternalFile: Map<String, String>? = null
               private val REQUEST_PICK_FOLDER = 9411
               private var pendingFolderResult: MethodChannel.Result? = null
 
               override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
+                  flutterEngine
+                      .platformViewsController
+                      .registry
+                      .registerViewFactory(
+                          "com.rukn.app/native_editor",
+                          RuknNativeEditorFactory(flutterEngine.dartExecutor.binaryMessenger)
+                      )
                   handleIncomingIntent(intent)
 
                   bridgeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
                   bridgeChannel!!.setMethodCallHandler { call, result ->
                       when (call.method) {
+                          "setKeepScreenOn" -> {
+                              val keep = (call.arguments as? Boolean) == true
+                              if (keep) {
+                                  window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                              } else {
+                                  window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                              }
+                              result.success(true)
+                          }
                           "saveToDownloads" -> {
                               val fileName = call.argument<String>("fileName") ?: "rukn_file.txt"
                               val bytes = call.argument<ByteArray>("bytes")
@@ -1292,13 +1431,457 @@ jobs:
                   }
               }
           }
+
+          class SelectionAwareEditText(context: Context) : EditText(context) {
+              var selectionChangedCallback: ((Int, Int) -> Unit)? = null
+              var scrollChangedCallback: ((Int, Int) -> Unit)? = null
+
+              override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+                  super.onSelectionChanged(selStart, selEnd)
+                  selectionChangedCallback?.invoke(selStart, selEnd)
+              }
+
+              override fun onScrollChanged(horiz: Int, vert: Int, oldHoriz: Int, oldVert: Int) {
+                  super.onScrollChanged(horiz, vert, oldHoriz, oldVert)
+                  val l = layout
+                  val maxY = if (l != null) {
+                      (l.height + totalPaddingTop + totalPaddingBottom - height).coerceAtLeast(0)
+                  } else {
+                      0
+                  }
+                  scrollChangedCallback?.invoke(vert, maxY)
+              }
+          }
+
+          class SelectionAwareTextView(context: Context) : TextView(context) {
+              var selectionChangedCallback: ((Int, Int) -> Unit)? = null
+              var scrollChangedCallback: ((Int, Int) -> Unit)? = null
+
+              init {
+                  setTextIsSelectable(true)
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                      showSoftInputOnFocus = false
+                  }
+              }
+
+              override fun onCheckIsTextEditor(): Boolean = false
+
+              override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+                  super.onSelectionChanged(selStart, selEnd)
+                  selectionChangedCallback?.invoke(selStart, selEnd)
+              }
+
+              override fun onScrollChanged(horiz: Int, vert: Int, oldHoriz: Int, oldVert: Int) {
+                  super.onScrollChanged(horiz, vert, oldHoriz, oldVert)
+                  val l = layout
+                  val maxY = if (l != null) {
+                      (l.height + totalPaddingTop + totalPaddingBottom - height).coerceAtLeast(0)
+                  } else {
+                      0
+                  }
+                  scrollChangedCallback?.invoke(vert, maxY)
+              }
+          }
+
+          class RuknNativeEditorFactory(
+              private val messenger: BinaryMessenger
+          ) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+              override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
+                  val params = args as? Map<*, *>
+                  return RuknNativeEditorView(context, messenger, viewId, params)
+              }
+          }
+
+          class RuknNativeEditorView(
+              private val context: Context,
+              messenger: BinaryMessenger,
+              viewId: Int,
+              initialParams: Map<*, *>?
+          ) : PlatformView {
+              private val channel = MethodChannel(messenger, "com.rukn.app/native_editor_$viewId")
+              private val isReadOnly: Boolean = (initialParams?.get("readOnly") as? Boolean) ?: false
+              private val editView: SelectionAwareEditText? = if (!isReadOnly) SelectionAwareEditText(context) else null
+              private val readView: SelectionAwareTextView? = if (isReadOnly) SelectionAwareTextView(context) else null
+              private val textView: TextView = editView ?: readView!!
+              private val density = context.resources.displayMetrics.density
+
+              private var suppressCallbacks = false
+              private var currentHandleColor: Int = Color.parseColor("#172B4D")
+              private var handlesTintedForCurrentColor = false
+              private var currentHighlightColor: Int = Color.argb(115, 229, 190, 92)
+              private var currentHighlightRanges: List<Int> = emptyList()
+
+              init {
+                  fun dp(v: Int): Int = (v * density).toInt()
+
+                  textView.layoutParams = ViewGroup.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT,
+                      ViewGroup.LayoutParams.MATCH_PARENT
+                  )
+                  textView.background = null
+                  textView.gravity = Gravity.TOP or Gravity.RIGHT
+                  textView.textDirection = View.TEXT_DIRECTION_RTL
+                  textView.textAlignment = View.TEXT_ALIGNMENT_GRAVITY
+                  textView.isVerticalScrollBarEnabled = true
+                  textView.isHorizontalScrollBarEnabled = false
+                  textView.setPadding(dp(20), dp(10), dp(18), dp(72))
+
+                  if (editView != null) {
+                      editView.inputType = InputType.TYPE_CLASS_TEXT or
+                          InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                          InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                      editView.movementMethod = ArrowKeyMovementMethod.getInstance()
+                  } else if (readView != null) {
+                      readView.setTextIsSelectable(true)
+                      readView.movementMethod = ArrowKeyMovementMethod.getInstance()
+                  }
+
+                  val cleanMenuCallback = buildCleanActionModeCallback()
+                  textView.customSelectionActionModeCallback = cleanMenuCallback
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && editView != null) {
+                      editView.customInsertionActionModeCallback = cleanMenuCallback
+                  }
+
+                  applyStyle(initialParams)
+                  val initialText = (initialParams?.get("text") as? String) ?: ""
+                  val initBase = ((initialParams?.get("base") as? Number)?.toInt() ?: initialText.length)
+                      .coerceIn(0, initialText.length)
+                  val initExtent = ((initialParams?.get("extent") as? Number)?.toInt() ?: initBase)
+                      .coerceIn(0, initialText.length)
+                  setNativeTextAndSelection(initialText, initBase, initExtent)
+
+                  val initFrac = (initialParams?.get("initialScrollFraction") as? Number)?.toDouble() ?: 0.0
+                  if (initFrac > 0.0) {
+                      scrollToFraction(initFrac)
+                  } else {
+                      textView.post {
+                          val l = textView.layout
+                          val maxY = if (l != null) {
+                              (l.height + textView.totalPaddingTop + textView.totalPaddingBottom - textView.height).coerceAtLeast(0)
+                          } else {
+                              0
+                          }
+                          channel.invokeMethod("onScroll", mapOf("scrollY" to textView.scrollY, "maxScrollY" to maxY))
+                      }
+                  }
+
+                  if ((initialParams?.get("autoFocus") as? Boolean) == true && editView != null) {
+                      editView.post {
+                          editView.requestFocus()
+                          val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                          imm?.showSoftInput(editView, InputMethodManager.SHOW_IMPLICIT)
+                      }
+                  }
+
+                  editView?.addTextChangedListener(object : TextWatcher {
+                      override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                      override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                      override fun afterTextChanged(s: Editable?) {
+                          if (suppressCallbacks) return
+                          channel.invokeMethod(
+                              "onChanged",
+                              mapOf(
+                                  "text" to (s?.toString() ?: ""),
+                                  "base" to editView.selectionStart,
+                                  "extent" to editView.selectionEnd
+                              )
+                          )
+                      }
+                  })
+
+                  val onSel: (Int, Int) -> Unit = { selStart, selEnd ->
+                      if (!handlesTintedForCurrentColor) {
+                          applyHandleAndCursorTint(currentHandleColor)
+                      }
+                      if (!suppressCallbacks) {
+                          channel.invokeMethod(
+                              "onSelection",
+                              mapOf("base" to selStart, "extent" to selEnd)
+                          )
+                      }
+                  }
+                  editView?.selectionChangedCallback = onSel
+                  readView?.selectionChangedCallback = onSel
+
+                  val onScr: (Int, Int) -> Unit = { vert, maxY ->
+                      channel.invokeMethod("onScroll", mapOf("scrollY" to vert, "maxScrollY" to maxY))
+                  }
+                  editView?.scrollChangedCallback = onScr
+                  readView?.scrollChangedCallback = onScr
+
+                  channel.setMethodCallHandler { call, result ->
+                      when (call.method) {
+                          "setValue" -> {
+                              val newText = call.argument<String>("text") ?: ""
+                              val reqBase = call.argument<Int>("base") ?: newText.length
+                              val reqExtent = call.argument<Int>("extent") ?: reqBase
+                              setNativeTextAndSelection(newText, reqBase, reqExtent)
+                              result.success(null)
+                          }
+                          "setStyle" -> {
+                              val args = call.arguments as? Map<*, *>
+                              val prevRanges = currentHighlightRanges
+                              val prevHlColor = currentHighlightColor
+                              applyStyle(args)
+                              if (isReadOnly && (currentHighlightRanges != prevRanges || currentHighlightColor != prevHlColor)) {
+                                  val txt = textView.text?.toString() ?: ""
+                                  setNativeTextAndSelection(txt, textView.selectionStart, textView.selectionEnd)
+                              }
+                              result.success(null)
+                          }
+                          "requestFocus" -> {
+                              textView.requestFocus()
+                              if (editView != null) {
+                                  val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                                  imm?.showSoftInput(editView, InputMethodManager.SHOW_IMPLICIT)
+                              }
+                              result.success(null)
+                          }
+                          "scrollToEdge" -> {
+                              val toTop = (call.argument<Boolean>("toTop") ?: true)
+                              scrollToFraction(if (toTop) 0.0 else 1.0)
+                              result.success(null)
+                          }
+                          "scrollToFraction" -> {
+                              val f = (call.argument<Number>("fraction")?.toDouble() ?: 0.0)
+                              scrollToFraction(f)
+                              result.success(null)
+                          }
+                          "scrollToOffset" -> {
+                              val off = (call.argument<Int>("offset") ?: 0)
+                              scrollToOffset(off)
+                              result.success(null)
+                          }
+                          else -> result.notImplemented()
+                      }
+                  }
+              }
+
+              private fun pruneActionMenu(menu: Menu?) {
+                  if (menu == null) return
+                  val allowed = if (isReadOnly) {
+                      setOf(android.R.id.copy, android.R.id.selectAll)
+                  } else {
+                      setOf(
+                          android.R.id.copy,
+                          android.R.id.cut,
+                          android.R.id.paste,
+                          android.R.id.selectAll
+                      )
+                  }
+                  for (i in menu.size() - 1 downTo 0) {
+                      val item = menu.getItem(i)
+                      if (item.itemId !in allowed) {
+                          menu.removeItem(item.itemId)
+                      }
+                  }
+              }
+
+              private fun buildCleanActionModeCallback(): ActionMode.Callback {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      return object : ActionMode.Callback2() {
+                          override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                              pruneActionMenu(menu)
+                              return true
+                          }
+                          override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                              pruneActionMenu(menu)
+                              return true
+                          }
+                          override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean = false
+                          override fun onDestroyActionMode(mode: ActionMode?) {}
+                      }
+                  }
+                  return object : ActionMode.Callback {
+                      override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                          pruneActionMenu(menu)
+                          return true
+                      }
+                      override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                          pruneActionMenu(menu)
+                          return true
+                      }
+                      override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean = false
+                      override fun onDestroyActionMode(mode: ActionMode?) {}
+                  }
+              }
+
+              private fun applyHandleAndCursorTint(color: Int) {
+                  currentHandleColor = color
+                  handlesTintedForCurrentColor = false
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                      val filter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+                      fun tintOne(d: Drawable?, setter: (Drawable) -> Unit): Boolean {
+                          val target = d?.mutate() ?: return false
+                          try { target.setTintList(null) } catch (_: Exception) {}
+                          target.colorFilter = filter
+                          setter(target)
+                          return true
+                      }
+                      val cOk = tintOne(textView.textSelectHandle) { textView.setTextSelectHandle(it) }
+                      val lOk = tintOne(textView.textSelectHandleLeft) { textView.setTextSelectHandleLeft(it) }
+                      val rOk = tintOne(textView.textSelectHandleRight) { textView.setTextSelectHandleRight(it) }
+                      handlesTintedForCurrentColor = cOk && lOk && rOk
+                      if (editView != null) {
+                          val cursor = GradientDrawable().apply {
+                              shape = GradientDrawable.RECTANGLE
+                              setSize((2.2f * density).toInt().coerceAtLeast(2), -1)
+                              setColor(color)
+                          }
+                          editView.textCursorDrawable = cursor
+                      }
+                  }
+              }
+
+              private fun buildDisplayCharSequence(raw: String): CharSequence {
+                  if (!isReadOnly || currentHighlightRanges.size < 2) return raw
+                  val sp = SpannableString(raw)
+                  var i = 0
+                  while (i + 1 < currentHighlightRanges.size) {
+                      val s = currentHighlightRanges[i].coerceIn(0, raw.length)
+                      val e = currentHighlightRanges[i + 1].coerceIn(0, raw.length)
+                      if (e > s) {
+                          sp.setSpan(BackgroundColorSpan(currentHighlightColor), s, e, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                      }
+                      i += 2
+                  }
+                  return sp
+              }
+
+              private fun setNativeTextAndSelection(newText: String, reqBase: Int, reqExtent: Int) {
+                  suppressCallbacks = true
+                  try {
+                      if (editView != null) {
+                          if (editView.text?.toString() != newText) {
+                              editView.setText(newText)
+                          }
+                          val len = editView.text?.length ?: 0
+                          val b = reqBase.coerceIn(0, len)
+                          val e = reqExtent.coerceIn(0, len)
+                          if (editView.selectionStart != b || editView.selectionEnd != e) {
+                              editView.setSelection(b, e)
+                          }
+                      } else if (readView != null) {
+                          val seq = buildDisplayCharSequence(newText)
+                          readView.setText(seq, TextView.BufferType.SPANNABLE)
+                          val sp = readView.text as? Spannable
+                          if (sp != null) {
+                              val len = sp.length
+                              val b = reqBase.coerceIn(0, len)
+                              val e = reqExtent.coerceIn(0, len)
+                              if (b != e) {
+                                  Selection.setSelection(sp, b, e)
+                              }
+                          }
+                      }
+                  } finally {
+                      suppressCallbacks = false
+                  }
+              }
+
+              private fun scrollToFraction(fraction: Double) {
+                  val f = fraction.coerceIn(0.0, 1.0)
+                  textView.post {
+                      val l = textView.layout ?: return@post
+                      val maxY = (l.height + textView.totalPaddingTop + textView.totalPaddingBottom - textView.height).coerceAtLeast(0)
+                      textView.scrollTo(0, (maxY * f).toInt())
+                  }
+              }
+
+              private fun scrollToOffset(offset: Int) {
+                  textView.post {
+                      val l = textView.layout ?: return@post
+                      val len = textView.text?.length ?: 0
+                      val safe = offset.coerceIn(0, len)
+                      val line = l.getLineForOffset(safe)
+                      val targetY = (l.getLineTop(line) - textView.height / 4).coerceAtLeast(0)
+                      val maxY = (l.height + textView.totalPaddingTop + textView.totalPaddingBottom - textView.height).coerceAtLeast(0)
+                      textView.scrollTo(0, targetY.coerceAtMost(maxY))
+                  }
+              }
+
+              private fun applyStyle(params: Map<*, *>?) {
+                  if (params == null) return
+                  val fontSize = (params["fontSize"] as? Number)?.toFloat() ?: 18f
+                  textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fontSize)
+
+                  val textColor = (params["textColor"] as? Number)?.toInt() ?: Color.BLACK
+                  textView.setTextColor(textColor)
+
+                  val hintColor = (params["hintColor"] as? Number)?.toInt() ?: Color.GRAY
+                  textView.setHintTextColor(hintColor)
+
+                  val selColor = (params["selectionColor"] as? Number)?.toInt() ?: 0x44172B4D
+                  textView.highlightColor = selColor
+
+                  val handleColor = (params["handleColor"] as? Number)?.toInt() ?: currentHandleColor
+                  applyHandleAndCursorTint(handleColor)
+                  textView.post { applyHandleAndCursorTint(handleColor) }
+
+                  val hlColor = (params["highlightColor"] as? Number)?.toInt()
+                  if (hlColor != null) currentHighlightColor = hlColor
+
+                  val rawRanges = params["highlightRanges"] as? List<*>
+                  if (rawRanges != null) {
+                      currentHighlightRanges = rawRanges.mapNotNull { (it as? Number)?.toInt() }
+                  }
+
+                  val hintText = params["hintText"] as? String
+                  if (hintText != null && editView != null) {
+                      editView.hint = hintText
+                  }
+
+                  val family = (params["fontFamily"] as? String) ?: "Tajawal"
+                  val assetPath = when (family) {
+                      "Tajawal" -> "assets/fonts/Tajawal-Regular.ttf"
+                      "Cairo" -> "assets/fonts/Cairo-Regular.ttf"
+                      "Almarai" -> "assets/fonts/Almarai-Regular.ttf"
+                      "ReadexPro" -> "assets/fonts/ReadexPro-Regular.ttf"
+                      "IBMPlexSansArabic" -> "assets/fonts/IBMPlexSansArabic-Regular.ttf"
+                      "NotoSansArabic" -> "assets/fonts/NotoSansArabic-Regular.ttf"
+                      "SegoeUICompat" -> "assets/fonts/SegoeUICompat-Regular.ttf"
+                      "ArialCompat" -> "assets/fonts/ArialCompat-Regular.ttf"
+                      "Amiri" -> "assets/fonts/Amiri-Regular.ttf"
+                      "ScheherazadeNew" -> "assets/fonts/ScheherazadeNew-Regular.ttf"
+                      "NotoNaskhArabic" -> "assets/fonts/NotoNaskhArabic-Regular.ttf"
+                      "DroidArabicNaskh" -> "assets/fonts/DroidNaskh-Regular.ttf"
+                      "PlaypenSansArabic" -> "assets/fonts/PlaypenSansArabic-Regular.ttf"
+                      "ArefRuqaa" -> "assets/fonts/ArefRuqaa-Regular.ttf"
+                      "ReemKufi" -> "assets/fonts/ReemKufi-Regular.ttf"
+                      "DroidArabicKufi" -> "assets/fonts/DroidKufi-Regular.ttf"
+                      else -> "assets/fonts/Tajawal-Regular.ttf"
+                  }
+                  try {
+                      val lookupKey = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(assetPath)
+                      textView.typeface = Typeface.createFromAsset(context.assets, lookupKey)
+                  } catch (_: Exception) {
+                      textView.typeface = Typeface.DEFAULT
+                  }
+
+                  textView.includeFontPadding = true
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      textView.breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
+                  }
+                  textView.setLineSpacing(0f, 1.48f)
+              }
+
+              override fun getView(): View = textView
+
+              override fun dispose() {
+                  editView?.selectionChangedCallback = null
+                  editView?.scrollChangedCallback = null
+                  readView?.selectionChangedCallback = null
+                  readView?.scrollChangedCallback = null
+                  channel.setMethodCallHandler(null)
+              }
+          }
           EOF
 
-      - name: Build Lightweight Mobile Release APK (ARM64 + ARMv7 Only)
+      - name: Build Full Multi-ABI Release APK
         run: |
           cd build_workspace
           flutter pub get
-          flutter build apk --release --target-platform android-arm64,android-arm --tree-shake-icons
+          flutter build apk --release --tree-shake-icons
           cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/Rukn-Luxury-Notepad.apk"
 
       - name: Upload Direct APK Artifact
@@ -1315,5 +1898,5 @@ jobs:
           gh release delete latest --yes || true
           git push origin :refs/tags/latest || true
           gh release create latest Rukn-Luxury-Notepad.apk \
-            --title "رُكن - الإصدار الملكي الفاخر (Rukn v2.5.1)" \
+            --title "رُكن - الإصدار الكامل (Rukn v2.5.2)" \
             --notes "تحميل مباشر بضغطة واحدة لتطبيق رُكن (ملف APK جاهز للتثبيت والتحديث المباشر بدون فك ضغط)."
