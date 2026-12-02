@@ -1298,13 +1298,13 @@ class _EditorScreenState extends State<EditorScreen>
                         setState(() => _zoomFactor = 1.0);
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
                         alignment: Alignment.center,
                         child: Text(
                           '$zoomPct%',
                           style: TextStyle(
                             fontFamily: s.fontFamily,
-                            fontSize: 10,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w800,
                             color: s.accentColor,
                           ),
@@ -1397,53 +1397,57 @@ class _EditorScreenState extends State<EditorScreen>
                     _toggleReadEditMode();
                   }
                 },
-                child: Container(
-                  height: ctrlH,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                    color: ((_isChecklistMode && _editChecklistAsText) ||
-                            (!_isChecklistMode && _isEditMode))
-                        ? s.accentColor
-                        : Colors.white.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: s.accentColor.withOpacity(0.6),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _isChecklistMode
-                            ? (_editChecklistAsText
-                                ? Icons.checklist_rtl_rounded
-                                : Icons.edit_note_rounded)
-                            : (_isEditMode
-                                ? Icons.visibility_outlined
-                                : Icons.edit_note_rounded),
-                        size: iconSize - 1,
-                        color: ((_isChecklistMode && _editChecklistAsText) ||
-                                (!_isChecklistMode && _isEditMode))
-                            ? const Color(0xFF111827)
-                            : Colors.white,
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        _isChecklistMode
-                            ? (_editChecklistAsText ? 'القائمة' : 'تحرير')
-                            : (_isEditMode ? 'قراءة' : 'تحرير'),
-                        style: TextStyle(
-                          fontFamily: s.fontFamily,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: ((_isChecklistMode && _editChecklistAsText) ||
-                                  (!_isChecklistMode && _isEditMode))
-                              ? const Color(0xFF111827)
-                              : Colors.white,
+                child: Builder(
+                  builder: (_) {
+                    final bool highlightEditCta = _isChecklistMode
+                        ? !_editChecklistAsText
+                        : !_isEditMode;
+                    return Container(
+                      height: ctrlH,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: highlightEditCta
+                            ? s.accentColor
+                            : Colors.white.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: s.accentColor.withOpacity(highlightEditCta ? 0.9 : 0.55),
                         ),
                       ),
-                    ],
-                  ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _isChecklistMode
+                                ? (_editChecklistAsText
+                                    ? Icons.checklist_rtl_rounded
+                                    : Icons.edit_note_rounded)
+                                : (_isEditMode
+                                    ? Icons.visibility_outlined
+                                    : Icons.edit_note_rounded),
+                            size: iconSize - 1,
+                            color: highlightEditCta
+                                ? const Color(0xFF111827)
+                                : Colors.white,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            _isChecklistMode
+                                ? (_editChecklistAsText ? 'القائمة' : 'تحرير')
+                                : (_isEditMode ? 'قراءة' : 'تحرير'),
+                            style: TextStyle(
+                              fontFamily: s.fontFamily,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: highlightEditCta
+                                  ? const Color(0xFF111827)
+                                  : Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -1673,8 +1677,9 @@ class _EditorScreenState extends State<EditorScreen>
             },
             child: Container(
               width: double.infinity,
-              padding: EdgeInsets.symmetric(vertical: compactLandscape ? 1.5 : 2.5),
-              color: s.bgColor.withOpacity(0.5),
+              height: compactLandscape ? 15 : 17,
+              alignment: Alignment.center,
+              color: s.bgColor.withOpacity(0.45),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -1682,16 +1687,16 @@ class _EditorScreenState extends State<EditorScreen>
                     _isToolbarExpanded
                         ? Icons.keyboard_arrow_up_rounded
                         : Icons.keyboard_arrow_down_rounded,
-                    size: compactLandscape ? 13 : 14,
+                    size: compactLandscape ? 11 : 12,
                     color: s.textSubColor,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 3),
                   Text(
                     _isToolbarExpanded ? 'إخفاء الأدوات' : 'إظهار الأدوات',
                     style: TextStyle(
                       fontFamily: s.fontFamily,
-                      fontSize: compactLandscape ? 9.5 : 10,
-                      fontWeight: FontWeight.w700,
+                      fontSize: compactLandscape ? 8.0 : 8.5,
+                      fontWeight: FontWeight.w600,
                       color: s.textSubColor,
                     ),
                   ),
@@ -2080,27 +2085,37 @@ class _EditorScreenState extends State<EditorScreen>
                         baseStyle: TextStyle(
                           fontFamily: s.fontFamily,
                           fontSize: fontSize,
-                          height: 1.85,
+                          height: 1.72,
                           color: s.textMainColor,
                         ),
                       ),
                       textDirection: TextDirection.rtl,
-                      textAlign: TextAlign.start,
+                      textAlign: TextAlign.right,
+                      textHeightBehavior: const TextHeightBehavior(
+                        applyHeightToFirstAscent: true,
+                        applyHeightToLastDescent: true,
+                        leadingDistribution: TextLeadingDistribution.even,
+                      ),
                       magnifierConfiguration: TextMagnifierConfiguration.disabled,
-                      selectionHeightStyle: ui.BoxHeightStyle.tight,
+                      selectionHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
                       selectionWidthStyle: ui.BoxWidthStyle.tight,
                     )
                   : SelectableText(
                       content,
                       textDirection: TextDirection.rtl,
-                      textAlign: TextAlign.start,
+                      textAlign: TextAlign.right,
+                      textHeightBehavior: const TextHeightBehavior(
+                        applyHeightToFirstAscent: true,
+                        applyHeightToLastDescent: true,
+                        leadingDistribution: TextLeadingDistribution.even,
+                      ),
                       magnifierConfiguration: TextMagnifierConfiguration.disabled,
-                      selectionHeightStyle: ui.BoxHeightStyle.tight,
+                      selectionHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
                       selectionWidthStyle: ui.BoxWidthStyle.tight,
                       style: TextStyle(
                         fontFamily: s.fontFamily,
                         fontSize: fontSize,
-                        height: 1.85,
+                        height: 1.72,
                         color: s.textMainColor,
                       ),
                     ),
@@ -2128,11 +2143,13 @@ class _EditorScreenState extends State<EditorScreen>
         keyboardType: TextInputType.multiline,
         textInputAction: TextInputAction.newline,
         textDirection: TextDirection.rtl,
-        textAlign: TextAlign.start,
+        textAlign: TextAlign.right,
         enableInteractiveSelection: true,
         magnifierConfiguration: TextMagnifierConfiguration.disabled,
-        selectionHeightStyle: ui.BoxHeightStyle.tight,
+        selectionHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
         selectionWidthStyle: ui.BoxWidthStyle.tight,
+        cursorWidth: 2.0,
+        cursorRadius: const Radius.circular(1.5),
         scrollPadding: EdgeInsets.fromLTRB(
           16,
           16,
@@ -2142,15 +2159,15 @@ class _EditorScreenState extends State<EditorScreen>
         style: TextStyle(
           fontFamily: s.fontFamily,
           fontSize: fontSize,
-          height: 1.85,
+          height: 1.70,
           color: s.textMainColor,
         ),
         decoration: InputDecoration(
           contentPadding: EdgeInsets.only(
             top: compactLandscape ? 2 : 6,
             bottom: compactLandscape ? 24 : 88,
-            left: 6,
-            right: 2,
+            left: 14,
+            right: 6,
           ),
           isCollapsed: false,
           hintText: 'ابدأ الكتابة في رُكنك الخاص...',
@@ -2168,7 +2185,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   Widget _buildBottomStatsBar() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4.5),
       decoration: BoxDecoration(
         color: s.cardColor,
         border: Border(top: BorderSide(color: s.borderColor)),
@@ -2183,9 +2200,9 @@ class _EditorScreenState extends State<EditorScreen>
                 '${stats.words} كلمة  •  ${stats.characters} حرف  •  ${stats.lines} سطر',
                 style: TextStyle(
                   fontFamily: s.fontFamily,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w500,
-                  color: s.textSubColor.withOpacity(0.70),
+                  fontSize: 10.8,
+                  fontWeight: FontWeight.w600,
+                  color: s.textMainColor.withOpacity(0.82),
                 ),
               ),
             ),
@@ -2199,17 +2216,21 @@ class _EditorScreenState extends State<EditorScreen>
                     isSaving
                         ? Icons.sync_rounded
                         : Icons.check_circle_outline_rounded,
-                    size: 11.5,
-                    color: isSaving ? s.accentColor : const Color(0xFF16A34A),
+                    size: 12.5,
+                    color: isSaving
+                        ? s.accentInkColor
+                        : (s.isDarkMode
+                            ? const Color(0xFF4ADE80)
+                            : const Color(0xFF15803D)),
                   ),
-                  const SizedBox(width: 3),
+                  const SizedBox(width: 4),
                   Text(
                     isSaving ? 'جارٍ الحفظ...' : 'محفوظ تلقائياً',
                     style: TextStyle(
                       fontFamily: s.fontFamily,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w500,
-                      color: s.textSubColor.withOpacity(0.70),
+                      fontSize: 10.8,
+                      fontWeight: FontWeight.w600,
+                      color: s.textMainColor.withOpacity(0.82),
                     ),
                   ),
                 ],

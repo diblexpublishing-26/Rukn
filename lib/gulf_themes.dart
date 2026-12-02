@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String kRuknAppVersion = '2.5.0';
+const String kRuknAppVersion = '2.5.1';
 
 class GulfThemeData {
   final int id;
@@ -33,33 +33,38 @@ class GulfThemeData {
     required this.borderLight,
   });
 
-  // ألوان الوضع الليلي: رمادي فحمي دافئ (بدل الكحلي الحاد) ونص عاجي هادئ (بدل الأبيض)
-  Color bg(bool isDark) => isDark ? const Color(0xFF15181E) : bgLight;
-  Color card(bool isDark) => isDark ? const Color(0xFF1D2128) : cardLight;
-  Color paper(bool isDark) => isDark ? const Color(0xFF191D24) : paperLight;
-  Color textMain(bool isDark) => isDark ? const Color(0xFFDDD8CB) : textMainLight;
-  Color textSub(bool isDark) => isDark ? const Color(0xFFA59F93) : textSubLight;
+  // ألوان الوضع الليلي: لمسة لونية هادئة 6-7% من هوية كل ثيم فوق الفحمي العميق لحفظ الهوية وراحة العين
+  Color bg(bool isDark) => isDark
+      ? Color.lerp(const Color(0xFF13161B), primary, 0.06)!
+      : bgLight;
+  Color card(bool isDark) => isDark
+      ? Color.lerp(const Color(0xFF1B1F27), primary, 0.07)!
+      : cardLight;
+  Color paper(bool isDark) => isDark
+      ? Color.lerp(const Color(0xFF171B22), primary, 0.06)!
+      : paperLight;
+  Color textMain(bool isDark) => isDark ? const Color(0xFFE2DDD2) : textMainLight;
+  Color textSub(bool isDark) => isDark ? const Color(0xFFACA699) : textSubLight;
 
-  // يفتّح اللون ضمن نفس الدرجة اللونية حتى يبلغ تبايناً كافياً على بطاقة الوضع الليلي.
-  static Color _liftOnDark(Color c, double minRatio) {
-    const backL = 0.0138; // لمعان البطاقة الداكنة 1D2128 تقريباً
+  // يفتّح اللون ضمن نفس الدرجة اللونية حتى يبلغ تبايناً كافياً على بطاقة الوضع الليلي دون تشبّع مزعج للعين.
+  Color _liftOnDark(Color c, double minRatio, {double maxSat = 0.65}) {
+    final backL = card(true).computeLuminance();
     double ratio(Color x) => (x.computeLuminance() + 0.05) / (backL + 0.05);
-    final hsl = HSLColor.fromColor(c);
+    final hsl0 = HSLColor.fromColor(c);
+    final hsl = hsl0.saturation > maxSat ? hsl0.withSaturation(maxSat) : hsl0;
     var light = hsl.lightness;
-    var out = c;
-    while (ratio(out) < minRatio && light < 0.9) {
+    var out = hsl.toColor();
+    while (ratio(out) < minRatio && light < 0.90) {
       light += 0.01;
       out = hsl.withLightness(light).toColor();
     }
     return out;
   }
-  // ذهبي "للحبر": يُستعمل فقط للأيقونات والنصوص الذهبية الموضوعة على أسطح فاتحة.
-  // في الفاتح يُغمَّق تلقائياً حتى يبلغ تبايناً 3.5:1 مع الخلفية، وفي الليلي يبقى كما هو.
-  // الذهبي الأصلي (accent) يبقى للترويسات المتدرجة والحدود والزخارف لحفظ الهوية.
+
+  // لون التمييز المقروء للنصوص والأيقونات على الخلفيات الفاتحة والداكنة
   Color accentInk(bool isDark, {double minRatio = 3.5}) {
-    if (isDark) return _liftOnDark(accent, 6.5);
-    final back = bgLight;
-    final backL = back.computeLuminance();
+    if (isDark) return _liftOnDark(accent, 6.2, maxSat: 0.72);
+    final backL = bgLight.computeLuminance();
     double ratio(Color c) {
       final l = c.computeLuminance();
       final hi = l > backL ? l : backL;
@@ -75,31 +80,20 @@ class GulfThemeData {
     }
     return out;
   }
-  // لون "الحبر" للأخضر/العنابي/الكحلي الأساسي حين يُستعمل نصاً أو أيقونة أو شريطاً:
-  // في الفاتح يبقى كما هو، وفي الليلي يُفتَّح مع بقاء نفس الدرجة اللونية حتى يبلغ تبايناً كافياً.
-  Color primaryInk(bool isDark, {double minRatio = 4.5}) {
+
+  // لون الحبر الأساسي: يحفظ هوية اللون الرئيسي في الوضع الليلي (أخضر/أزرق/عنابي/نحاسي...) بدل تحويله لرمادي باهت
+  Color primaryInk(bool isDark, {double minRatio = 5.0}) {
     if (!isDark) return primary;
-    // في الليلي: لون التمييز الخاص بالثيم نفسه (ذهبي/عنبري...) فهو الذي يتناغم مع المفاتيح والحدود.
-    if (accent.computeLuminance() > 0.2) return _liftOnDark(accent, 6.5);
-    final back = const Color(0xFF1D2128);
-    final backL = back.computeLuminance();
-    double ratio(Color c) {
-      final l = c.computeLuminance();
-      final hi = l > backL ? l : backL;
-      final lo = l > backL ? backL : l;
-      return (hi + 0.05) / (lo + 0.05);
-    }
     final hsl = HSLColor.fromColor(primary);
-    var light = hsl.lightness;
-    var out = primary;
-    while (ratio(out) < minRatio && light < 0.92) {
-      light += 0.01;
-      out = hsl.withLightness(light).toColor();
+    if (hsl.saturation < 0.12) {
+      // للثيمات الكربونية المحايدة (مثل الإماراتي) نبرز البلاتيني اللؤلؤي
+      return _liftOnDark(accent, 6.2, maxSat: 0.25);
     }
-    return out;
+    return _liftOnDark(primary, minRatio, maxSat: 0.58);
   }
+
   Color border(bool isDark) =>
-      isDark ? accent.withOpacity(0.28) : borderLight;
+      isDark ? accent.withOpacity(0.26) : borderLight;
 }
 
 class RuknFontOption {
@@ -132,7 +126,7 @@ class EditorToolDefinition {
 
 class GulfThemes {
   static const List<GulfThemeData> allThemes = [
-    // 0: السعودي الملكي (معتمد وممتاز)
+    // 0: السعودي الملكي
     GulfThemeData(
       id: 0,
       name: 'السعودي الملكي',
@@ -140,14 +134,14 @@ class GulfThemes {
       primary: Color(0xFF0F5132),
       primaryDark: Color(0xFF072B1A),
       accent: Color(0xFFD4AF37),
-      bgLight: Color(0xFFEEEBE0),
-      cardLight: Color(0xFFF6F3EA),
-      paperLight: Color(0xFFF8F5EC),
-      textMainLight: Color(0xFF1E2A22),
-      textSubLight: Color(0xFF56655A),
-      borderLight: Color(0xFFD5D0BC),
+      bgLight: Color(0xFFEDEBE2),
+      cardLight: Color(0xFFF8F6EE),
+      paperLight: Color(0xFFFAF9F3),
+      textMainLight: Color(0xFF19261E),
+      textSubLight: Color(0xFF47574C),
+      borderLight: Color(0xFFD4CFC0),
     ),
-    // 1: العنابي القطري (معتمد وممتاز)
+    // 1: العنابي القطري
     GulfThemeData(
       id: 1,
       name: 'العنابي القطري',
@@ -155,162 +149,207 @@ class GulfThemes {
       primary: Color(0xFF7A122E),
       primaryDark: Color(0xFF4A081A),
       accent: Color(0xFFD4AF37),
-      bgLight: Color(0xFFEFE7E7),
-      cardLight: Color(0xFFF7F1F1),
-      paperLight: Color(0xFFF9F4F3),
-      textMainLight: Color(0xFF2E1C21),
-      textSubLight: Color(0xFF6A5057),
-      borderLight: Color(0xFFDCCBCE),
+      bgLight: Color(0xFFEFE7E8),
+      cardLight: Color(0xFFFAF6F6),
+      paperLight: Color(0xFFFCF9F9),
+      textMainLight: Color(0xFF2A161C),
+      textSubLight: Color(0xFF5E434B),
+      borderLight: Color(0xFFDBCACE),
     ),
-    // 2: الإماراتي الفاخر (أسود كربوني وتيتانيوم وذهب إماراتي وأبيض لؤلؤي)
+    // 2: الإماراتي الفاخر
     GulfThemeData(
       id: 2,
       name: 'الإماراتي الفاخر',
-      subtitle: 'كربون وتيتانيوم ملكي مع الذهب والأبيض اللؤلؤي',
-      primary: Color(0xFF23272F),
-      primaryDark: Color(0xFF111318),
-      accent: Color(0xFFCDD2DA),
-      bgLight: Color(0xFFE9EAEC),
-      cardLight: Color(0xFFF2F3F5),
-      paperLight: Color(0xFFF5F5F6),
-      textMainLight: Color(0xFF1E2126),
-      textSubLight: Color(0xFF565C66),
-      borderLight: Color(0xFFD0D4DA),
+      subtitle: 'كربون وتيتانيوم ملكي مع البلاتين اللؤلؤي',
+      primary: Color(0xFF2D333E),
+      primaryDark: Color(0xFF13161C),
+      accent: Color(0xFFC9D1DC),
+      bgLight: Color(0xFFE7E9EE),
+      cardLight: Color(0xFFF7F8FA),
+      paperLight: Color(0xFFFAFBFD),
+      textMainLight: Color(0xFF1A1D24),
+      textSubLight: Color(0xFF4C535F),
+      borderLight: Color(0xFFCFD4DC),
     ),
-    // 3: الأزرق الكويتي (أزرق خليجي حيوي ومشرق)
+    // 3: الأزرق الكويتي
     GulfThemeData(
       id: 3,
       name: 'الأزرق الكويتي',
-      subtitle: 'أزرق الخليج الحيوي المشرق مع لمسة ذهبية',
-      primary: Color(0xFF24527A),
-      primaryDark: Color(0xFF14304D),
-      accent: Color(0xFFC3CCD8),
-      bgLight: Color(0xFFE9EDF1),
-      cardLight: Color(0xFFF1F5F9),
-      paperLight: Color(0xFFF4F7FA),
-      textMainLight: Color(0xFF1C2B3A),
-      textSubLight: Color(0xFF4A6076),
-      borderLight: Color(0xFFCBD8E5),
+      subtitle: 'أزرق الخليج العميق المريح مع لمسة فضية',
+      primary: Color(0xFF1E4D7B),
+      primaryDark: Color(0xFF102D4A),
+      accent: Color(0xFFCCD6E2),
+      bgLight: Color(0xFFE7ECF2),
+      cardLight: Color(0xFFF6F9FC),
+      paperLight: Color(0xFFFAFBFD),
+      textMainLight: Color(0xFF172636),
+      textSubLight: Color(0xFF42586E),
+      borderLight: Color(0xFFC9D6E4),
     ),
-    // 4: العُماني السلطاني (أحمر وفضة بهوية راية السلطنة)
+    // 4: العُماني السلطاني
     GulfThemeData(
       id: 4,
       name: 'العُماني السلطاني',
-      subtitle: 'أحمر راية السلطنة مع فضة هادئة',
-      primary: Color(0xFFB3262E),
-      primaryDark: Color(0xFF7A1519),
-      accent: Color(0xFFC8CCD3),
-      bgLight: Color(0xFFF3F1EF),
-      cardLight: Color(0xFFFBFAF9),
+      subtitle: 'أحمر سلطاني رصين مع فضة هادئة',
+      primary: Color(0xFF962027),
+      primaryDark: Color(0xFF621116),
+      accent: Color(0xFFCFD4DC),
+      bgLight: Color(0xFFF0EDEB),
+      cardLight: Color(0xFFFAF8F7),
       paperLight: Color(0xFFFDFCFB),
-      textMainLight: Color(0xFF2A1517),
-      textSubLight: Color(0xFF664E50),
-      borderLight: Color(0xFFE0D6D4),
+      textMainLight: Color(0xFF281415),
+      textSubLight: Color(0xFF5E4648),
+      borderLight: Color(0xFFDDD3D1),
     ),
-    // 5: البحريني اللؤلؤي (أحمرياقوتي مشرق مع بياض اللؤلؤ البحريني)
+    // 5: البحريني اللؤلؤي
     GulfThemeData(
       id: 5,
       name: 'البحريني اللؤلؤي',
-      subtitle: 'أحمر ياقوتي حيوي مع إشراقة اللؤلؤ والذهب',
-      primary: Color(0xFF8C2D3F),
-      primaryDark: Color(0xFF5A1826),
-      accent: Color(0xFFE9DFC8),
-      bgLight: Color(0xFFF3EEE8),
-      cardLight: Color(0xFFF9F1F1),
-      paperLight: Color(0xFFFBF5F4),
-      textMainLight: Color(0xFF2E1519),
-      textSubLight: Color(0xFF704850),
-      borderLight: Color(0xFFE2CDD0),
+      subtitle: 'ياقوتي متزن مع لؤلؤ بحريني دافئ',
+      primary: Color(0xFF882438),
+      primaryDark: Color(0xFF551321),
+      accent: Color(0xFFDFC798),
+      bgLight: Color(0xFFEFE8E6),
+      cardLight: Color(0xFFFAF6F5),
+      paperLight: Color(0xFFFDFBFA),
+      textMainLight: Color(0xFF2B1419),
+      textSubLight: Color(0xFF63444B),
+      borderLight: Color(0xFFDECED0),
     ),
-    // 6: رمل وقهوة (كان: الصحراوي النجدي)
+    // 6: رمل وقهوة
     GulfThemeData(
       id: 6,
       name: 'رمل وقهوة',
-      subtitle: 'رمال دافئة وقهوة عربية داكنة بلمسة ذهبية',
+      subtitle: 'رمال دافئة وقهوة عربية مع هيل ذهبي',
       primary: Color(0xFF5C4033),
-      primaryDark: Color(0xFF3B2A21),
-      accent: Color(0xFFB8923A),
-      bgLight: Color(0xFFF1E9DA),
-      cardLight: Color(0xFFF8F2E5),
-      paperLight: Color(0xFFFAF5EA),
-      textMainLight: Color(0xFF2A1D14),
-      textSubLight: Color(0xFF6B5645),
-      borderLight: Color(0xFFDCCFB9),
+      primaryDark: Color(0xFF3A281F),
+      accent: Color(0xFFD6AE52),
+      bgLight: Color(0xFFEFE6D6),
+      cardLight: Color(0xFFFAF5EA),
+      paperLight: Color(0xFFFCF9F2),
+      textMainLight: Color(0xFF291C13),
+      textSubLight: Color(0xFF614C3C),
+      borderLight: Color(0xFFDACAAD),
     ),
     // 7: الليلي الماسي
     GulfThemeData(
       id: 7,
       name: 'الليلي الماسي',
-      subtitle: 'كحلي ملكي عميق مع بريق الألماس والذهب',
-      primary: Color(0xFF1E293B),
-      primaryDark: Color(0xFF0B132B),
-      accent: Color(0xFFE2B857),
-      bgLight: Color(0xFFE9ECF1),
-      cardLight: Color(0xFFF2F4F7),
-      paperLight: Color(0xFFF5F6F9),
-      textMainLight: Color(0xFF172033),
-      textSubLight: Color(0xFF4A5568),
-      borderLight: Color(0xFFD0D7E2),
+      subtitle: 'نيلي ملكي عميق مع بريق الألماس والذهب',
+      primary: Color(0xFF172B4D),
+      primaryDark: Color(0xFF0A162B),
+      accent: Color(0xFFE5BE5C),
+      bgLight: Color(0xFFE7ECF3),
+      cardLight: Color(0xFFF6F8FB),
+      paperLight: Color(0xFFFAFBFE),
+      textMainLight: Color(0xFF141F33),
+      textSubLight: Color(0xFF455269),
+      borderLight: Color(0xFFCCD5E3),
     ),
     // 8: لافندر أميري
     GulfThemeData(
       id: 8,
       name: 'لافندر أميري',
-      subtitle: 'لافندر رمادي هادئ مع فضة لافندرية',
-      primary: Color(0xFF6E5F9E),
-      primaryDark: Color(0xFF463C70),
-      accent: Color(0xFFC9C3DA),
-      bgLight: Color(0xFFF1EEF5),
-      cardLight: Color(0xFFF8F6FB),
-      paperLight: Color(0xFFFAF9FD),
-      textMainLight: Color(0xFF241E33),
-      textSubLight: Color(0xFF5D5672),
-      borderLight: Color(0xFFDDD8E8),
+      subtitle: 'لافندر أميري هادئ عالي الوضوح مع فضة ناعمة',
+      primary: Color(0xFF5B4B8A),
+      primaryDark: Color(0xFF392E5C),
+      accent: Color(0xFFD6D0E8),
+      bgLight: Color(0xFFEEEBF4),
+      cardLight: Color(0xFFF9F7FC),
+      paperLight: Color(0xFFFCFBFD),
+      textMainLight: Color(0xFF211B33),
+      textSubLight: Color(0xFF534B69),
+      borderLight: Color(0xFFD7D1E6),
     ),
     // 9: حرير فيروزي
     GulfThemeData(
       id: 9,
       name: 'حرير فيروزي',
-      subtitle: 'فيروزي ناعم كالحرير مع لمسة شمبانيا',
-      primary: Color(0xFF197A7D),
-      primaryDark: Color(0xFF0F5557),
-      accent: Color(0xFFD9CBAE),
-      bgLight: Color(0xFFEAF3F2),
-      cardLight: Color(0xFFF4F9F8),
-      paperLight: Color(0xFFF7FBFA),
-      textMainLight: Color(0xFF12302F),
-      textSubLight: Color(0xFF466564),
-      borderLight: Color(0xFFCFE1DF),
+      subtitle: 'فيروزي عميق مريح للعين مع لمسة شمبانيا',
+      primary: Color(0xFF116266),
+      primaryDark: Color(0xFF0A4042),
+      accent: Color(0xFFDFCFAF),
+      bgLight: Color(0xFFE6F0EF),
+      cardLight: Color(0xFFF5FAFA),
+      paperLight: Color(0xFFFAFDFD),
+      textMainLight: Color(0xFF102B2B),
+      textSubLight: Color(0xFF3F5C5B),
+      borderLight: Color(0xFFC7DDDB),
     ),
     // 10: مخملي أرجواني
     GulfThemeData(
       id: 10,
       name: 'مخملي أرجواني',
-      subtitle: 'أرجواني مخملي عميق مع وردي مغبر',
-      primary: Color(0xFF7A3B69),
-      primaryDark: Color(0xFF4D2142),
-      accent: Color(0xFFD9BCCB),
-      bgLight: Color(0xFFF3ECF1),
-      cardLight: Color(0xFFFAF5F8),
-      paperLight: Color(0xFFFCF9FB),
-      textMainLight: Color(0xFF301827),
-      textSubLight: Color(0xFF6C4F63),
-      borderLight: Color(0xFFE4D3DE),
+      subtitle: 'أرجواني مخملي متزن مع لؤلؤ وردي لطيف',
+      primary: Color(0xFF682E5D),
+      primaryDark: Color(0xFF40183A),
+      accent: Color(0xFFE2C8D6),
+      bgLight: Color(0xFFF1EAEF),
+      cardLight: Color(0xFFFAF6F9),
+      paperLight: Color(0xFFFDFBFC),
+      textMainLight: Color(0xFF2C1626),
+      textSubLight: Color(0xFF614559),
+      borderLight: Color(0xFFDFCDD8),
     ),
     // 11: عقيق يماني
     GulfThemeData(
       id: 11,
       name: 'عقيق يماني',
-      subtitle: 'أحمر عقيقي داكن على عاج هادئ مع فضة',
-      primary: Color(0xFF4F1D1B),
-      primaryDark: Color(0xFF2E0F0E),
-      accent: Color(0xFFC7C4C2),
-      bgLight: Color(0xFFF4F1EC),
-      cardLight: Color(0xFFFBF9F5),
-      paperLight: Color(0xFFFDFBF8),
-      textMainLight: Color(0xFF231615),
-      textSubLight: Color(0xFF5E504C),
-      borderLight: Color(0xFFE0DAD3),
+      subtitle: 'عقيق أحمر رصين على عاج دافئ مع فضة عتيقة',
+      primary: Color(0xFF682320),
+      primaryDark: Color(0xFF3B110F),
+      accent: Color(0xFFD6CFC9),
+      bgLight: Color(0xFFF1ECE7),
+      cardLight: Color(0xFFFAF8F5),
+      paperLight: Color(0xFFFDFCFB),
+      textMainLight: Color(0xFF241514),
+      textSubLight: Color(0xFF5B4B47),
+      borderLight: Color(0xFFDDD4CD),
+    ),
+    // 12: مِداد الصباح (جديد — فائق الوضوح والبساطة)
+    GulfThemeData(
+      id: 12,
+      name: 'مِداد الصباح',
+      subtitle: 'ورق ناصع وحِبر ياقوتي لصفاء القراءة وبساطة المظهر',
+      primary: Color(0xFF163E6C),
+      primaryDark: Color(0xFF0C2544),
+      accent: Color(0xFFE5A836),
+      bgLight: Color(0xFFE4EAF2),
+      cardLight: Color(0xFFFFFFFF),
+      paperLight: Color(0xFFFFFFFF),
+      textMainLight: Color(0xFF111827),
+      textSubLight: Color(0xFF475569),
+      borderLight: Color(0xFFC7D3E3),
+    ),
+    // 13: عنبر ونحاس (جديد — الأفضل للوضع الليلي)
+    GulfThemeData(
+      id: 13,
+      name: 'عنبر ونحاس',
+      subtitle: 'نحاس دافئ وعسل مضيء بأعلى تباين وثبات ليلي',
+      primary: Color(0xFF93420F),
+      primaryDark: Color(0xFF5D2707),
+      accent: Color(0xFFF6D27B),
+      bgLight: Color(0xFFF2EBE4),
+      cardLight: Color(0xFFFCF8F4),
+      paperLight: Color(0xFFFFFDFB),
+      textMainLight: Color(0xFF26170E),
+      textSubLight: Color(0xFF694D3E),
+      borderLight: Color(0xFFDECFC2),
+    ),
+    // 14: غصن الزيتون الملكي (جديد — الهدوء التنفيذي وراحة العين)
+    GulfThemeData(
+      id: 14,
+      name: 'غصن الزيتون الملكي',
+      subtitle: 'زيتوني معتق ونحاس هادئ للتركيز وراحة العين الطويلة',
+      primary: Color(0xFF3B5035),
+      primaryDark: Color(0xFF22301E),
+      accent: Color(0xFFE0BC68),
+      bgLight: Color(0xFFE8EBE3),
+      cardLight: Color(0xFFF7F9F4),
+      paperLight: Color(0xFFFBFCF9),
+      textMainLight: Color(0xFF1A2417),
+      textSubLight: Color(0xFF4E5D49),
+      borderLight: Color(0xFFCBD4C4),
     ),
   ];
 

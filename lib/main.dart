@@ -80,6 +80,13 @@ class RuknLuxuryApp extends StatelessWidget {
               brightness: isDark ? Brightness.dark : Brightness.light,
               primary: primary,
             ),
+            elevatedButtonTheme: ElevatedButtonThemeData(
+              style: ElevatedButton.styleFrom(
+                side: isDark
+                    ? BorderSide(color: settings.accentColor.withOpacity(0.45), width: 1.0)
+                    : BorderSide.none,
+              ),
+            ),
           ),
           builder: (context, child) {
             return Directionality(

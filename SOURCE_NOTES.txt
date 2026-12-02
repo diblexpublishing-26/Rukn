@@ -1,4 +1,4 @@
-Rukn v2.5.0 - GitHub Actions Zero-Touch Build Package
+Rukn v2.5.1 - GitHub Actions Zero-Touch Build Package
 Copyright (c) 2026 Dr. Harith Rajab Mazwad (د. حارث رجب مزود)
 
 Included fixes in this release:

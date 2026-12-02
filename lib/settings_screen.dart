@@ -713,15 +713,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                                 if (v.hasLinkedCustomFolder) ...[
                                   const SizedBox(height: 8),
                                   RuknSpringButton(
-                                    onTap: () async {
-                                      await v.setCustomNotesFolder(null);
-                                      if (!mounted) return;
-                                      showRuknToast(
-                                        context,
-                                        s,
-                                        'تمت العودة إلى المجلد الداخلي الافتراضي',
-                                      );
-                                    },
+                                    onTap: () => _confirmResetToInternalFolder(s, v),
                                     child: Container(
                                       height: 40,
                                       alignment: Alignment.center,
@@ -731,7 +723,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                                         border: Border.all(color: s.borderColor),
                                       ),
                                       child: Text(
-                                        'العودة للمجلد الداخلي الافتراضي',
+                                        'العودة للمجلد الافتراضي الداخلي',
                                         style: TextStyle(
                                           fontFamily: s.fontFamily,
                                           fontSize: 12.5,
@@ -750,10 +742,10 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
 
                       const SizedBox(height: 16),
 
-                      // 5. حول البرنامج والحقوق المحفوظة
+                      // 5. حول تطبيق رُكن والحقوق المحفوظة
                       _buildSectionCard(
                         s: s,
-                        title: 'حول البرنامج',
+                        title: 'حول تطبيق رُكن',
                         icon: Icons.info_outline_rounded,
                         children: [
                           Text(
@@ -765,24 +757,42 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                               color: s.textMainColor,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 4),
                           Text(
-                            'جميع الحقوق محفوظة © 2026 — د. حارث رجب مزود',
+                            'الإصدار $kRuknAppVersion — جميع الحقوق محفوظة © 2026 د. حارث رجب مزود',
                             style: TextStyle(
                               fontFamily: s.fontFamily,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: s.accentInkTextColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: s.textSubColor,
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'الإصدار $kRuknAppVersion',
-                            style: TextStyle(
-                              fontFamily: s.fontFamily,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: s.textSubColor,
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () => _showFullAboutRuknDialog(s),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: s.primaryColor,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: Icon(
+                                Icons.menu_book_rounded,
+                                color: s.accentColor,
+                                size: 18,
+                              ),
+                              label: Text(
+                                'حول تطبيق رُكن',
+                                style: TextStyle(
+                                  fontFamily: s.fontFamily,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -1199,6 +1209,208 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _confirmResetToInternalFolder(
+    AppSettingsController s,
+    StorageVaultController v,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: s.cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: s.accentColor.withOpacity(0.45)),
+          ),
+          title: Row(
+            children: [
+              Icon(Icons.folder_off_outlined, color: s.accentInkColor, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'العودة للمجلد الافتراضي الداخلي؟',
+                  style: TextStyle(
+                    fontFamily: s.fontFamily,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: s.textMainColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'سينتقل التطبيق إلى مساره الداخلي الخاص (Rukn_Notes)، ولن يعرض أو يقرأ الملفات الموجودة في المجلد الحالي المختار من جهازك.\n\n'
+            'ملاحظة: ملفاتك الموجودة في المجلد الخارجي ستبقى محفوظة كما هي ولن يُحذف منها أي ملف.',
+            style: TextStyle(
+              fontFamily: s.fontFamily,
+              fontSize: 13.5,
+              height: 1.65,
+              color: s.textMainColor,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(
+                'إلغاء',
+                style: TextStyle(
+                  fontFamily: s.fontFamily,
+                  color: s.textSubColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: s.primaryColor,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: Text(
+                'تأكيد العودة',
+                style: TextStyle(
+                  fontFamily: s.fontFamily,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true) {
+      await v.setCustomNotesFolder(null);
+      if (!mounted) return;
+      showRuknToast(
+        context,
+        s,
+        'تمت العودة إلى المجلد الافتراضي الداخلي (Rukn_Notes)',
+      );
+    }
+  }
+
+  Future<void> _showFullAboutRuknDialog(AppSettingsController s) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: s.cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: s.accentColor.withOpacity(0.55)),
+          ),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.auto_stories_rounded, color: s.accentInkColor, size: 22),
+                  const SizedBox(width: 8),
+                  Text(
+                    'حول تطبيق رُكن',
+                    style: TextStyle(
+                      fontFamily: s.fontFamily,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      color: s.primaryInkColor,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'الإصدار $kRuknAppVersion',
+                style: TextStyle(
+                  fontFamily: s.fontFamily,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: s.accentInkTextColor,
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'تطبيق رُكن هو مفكرتك العربية الخاصة والمنظم اليومي المتكامل للخواطر، الملاحظات، والملفات النصية المحلية بصيغة (.txt)، صُمم بهوية عربية هادئة تجمع بين راحة العين وسرعة التدوين.',
+                  style: TextStyle(
+                    fontFamily: s.fontFamily,
+                    fontSize: 13.5,
+                    height: 1.7,
+                    color: s.textMainColor,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'أبرز قدرات التطبيق:\n'
+                  '• ربط أي مجلد محلي يحوي ملفات (.txt) وتعديلها وحفظها في مسارها الأصلي مباشرة دون نسخ مكررة.\n'
+                  '• واجهتان مرنتان: واجهة بسيطة للكتابة السريعة، وواجهة احترافية بأدوات ذكية وقابلة للتخصيص.\n'
+                  '• وضع قوائم المهام والمشتريات التفاعلية مع الترتيب والشطب وحساب المبالغ والأرقام.\n'
+                  '• محرك بحث وتنسيق عربي يتجاهل التشكيل والهمزات، مع تحويل فوري بين الأرقام العربية (٠١٢٣) والإنجليزية (0123).\n'
+                  '• حفظ تلقائي فوري ومسودات أمان طارئة مع نسخ احتياطية مضغوطة (ZIP).\n'
+                  '• 15 ثيماً فاخراً متوازناً في الوضعين النهاري والليلي مع مجموعة خطوط عربية أصيلة.',
+                  style: TextStyle(
+                    fontFamily: s.fontFamily,
+                    fontSize: 12.8,
+                    height: 1.75,
+                    color: s.textSubColor,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: s.bgColor,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: s.borderColor),
+                  ),
+                  child: Text(
+                    'جميع الحقوق محفوظة © 2026 — د. حارث رجب مزود',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: s.fontFamily,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: s.accentInkTextColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: s.primaryColor,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: Text(
+                'إغلاق',
+                style: TextStyle(
+                  fontFamily: s.fontFamily,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
