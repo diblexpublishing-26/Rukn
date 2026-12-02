@@ -2,7 +2,14 @@ package com.rukn.app
 
 import android.app.Activity
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -10,15 +17,38 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.speech.tts.TextToSpeech
+import android.text.Editable
+import android.text.InputType
+import android.text.Layout
+import android.text.Selection
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.TextWatcher
+import android.text.method.ArrowKeyMovementMethod
+import android.text.style.BackgroundColorSpan
+import android.util.TypedValue
+import android.view.ActionMode
+import android.view.Gravity
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.TextView
 import java.util.Locale
 import androidx.annotation.NonNull
+import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
-import java.io.BufferedReader
+import io.flutter.plugin.common.StandardMessageCodec
+import io.flutter.plugin.platform.PlatformView
+import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStreamReader
 
 class MainActivity: FlutterActivity() {
     private val CHANNEL = "com.rukn.app/native"
@@ -71,17 +101,34 @@ class MainActivity: FlutterActivity() {
             result.success("ok")
         }
     }
+
     private var initialExternalFile: Map<String, String>? = null
     private val REQUEST_PICK_FOLDER = 9411
     private var pendingFolderResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flutterEngine
+            .platformViewsController
+            .registry
+            .registerViewFactory(
+                "com.rukn.app/native_editor",
+                RuknNativeEditorFactory(flutterEngine.dartExecutor.binaryMessenger)
+            )
         handleIncomingIntent(intent)
 
         bridgeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         bridgeChannel!!.setMethodCallHandler { call, result ->
             when (call.method) {
+                "setKeepScreenOn" -> {
+                    val keep = (call.arguments as? Boolean) == true
+                    if (keep) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    result.success(true)
+                }
                 "saveToDownloads" -> {
                     val fileName = call.argument<String>("fileName") ?: "rukn_file.txt"
                     val bytes = call.argument<ByteArray>("bytes")
@@ -409,5 +456,449 @@ class MainActivity: FlutterActivity() {
             e.printStackTrace()
             ""
         }
+    }
+}
+
+class SelectionAwareEditText(context: Context) : EditText(context) {
+    var selectionChangedCallback: ((Int, Int) -> Unit)? = null
+    var scrollChangedCallback: ((Int, Int) -> Unit)? = null
+
+    override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+        super.onSelectionChanged(selStart, selEnd)
+        selectionChangedCallback?.invoke(selStart, selEnd)
+    }
+
+    override fun onScrollChanged(horiz: Int, vert: Int, oldHoriz: Int, oldVert: Int) {
+        super.onScrollChanged(horiz, vert, oldHoriz, oldVert)
+        val l = layout
+        val maxY = if (l != null) {
+            (l.height + totalPaddingTop + totalPaddingBottom - height).coerceAtLeast(0)
+        } else {
+            0
+        }
+        scrollChangedCallback?.invoke(vert, maxY)
+    }
+}
+
+class SelectionAwareTextView(context: Context) : TextView(context) {
+    var selectionChangedCallback: ((Int, Int) -> Unit)? = null
+    var scrollChangedCallback: ((Int, Int) -> Unit)? = null
+
+    init {
+        setTextIsSelectable(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            showSoftInputOnFocus = false
+        }
+    }
+
+    override fun onCheckIsTextEditor(): Boolean = false
+
+    override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+        super.onSelectionChanged(selStart, selEnd)
+        selectionChangedCallback?.invoke(selStart, selEnd)
+    }
+
+    override fun onScrollChanged(horiz: Int, vert: Int, oldHoriz: Int, oldVert: Int) {
+        super.onScrollChanged(horiz, vert, oldHoriz, oldVert)
+        val l = layout
+        val maxY = if (l != null) {
+            (l.height + totalPaddingTop + totalPaddingBottom - height).coerceAtLeast(0)
+        } else {
+            0
+        }
+        scrollChangedCallback?.invoke(vert, maxY)
+    }
+}
+
+class RuknNativeEditorFactory(
+    private val messenger: BinaryMessenger
+) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+    override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
+        val params = args as? Map<*, *>
+        return RuknNativeEditorView(context, messenger, viewId, params)
+    }
+}
+
+class RuknNativeEditorView(
+    private val context: Context,
+    messenger: BinaryMessenger,
+    viewId: Int,
+    initialParams: Map<*, *>?
+) : PlatformView {
+    private val channel = MethodChannel(messenger, "com.rukn.app/native_editor_$viewId")
+    private val isReadOnly: Boolean = (initialParams?.get("readOnly") as? Boolean) ?: false
+    private val editView: SelectionAwareEditText? = if (!isReadOnly) SelectionAwareEditText(context) else null
+    private val readView: SelectionAwareTextView? = if (isReadOnly) SelectionAwareTextView(context) else null
+    private val textView: TextView = editView ?: readView!!
+    private val density = context.resources.displayMetrics.density
+
+    private var suppressCallbacks = false
+    private var currentHandleColor: Int = Color.parseColor("#172B4D")
+    private var handlesTintedForCurrentColor = false
+    private var currentHighlightColor: Int = Color.argb(115, 229, 190, 92)
+    private var currentHighlightRanges: List<Int> = emptyList()
+
+    init {
+        fun dp(v: Int): Int = (v * density).toInt()
+
+        textView.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        textView.background = null
+        textView.gravity = Gravity.TOP or Gravity.RIGHT
+        textView.textDirection = View.TEXT_DIRECTION_RTL
+        textView.textAlignment = View.TEXT_ALIGNMENT_GRAVITY
+        textView.isVerticalScrollBarEnabled = true
+        textView.isHorizontalScrollBarEnabled = false
+        textView.setPadding(dp(20), dp(10), dp(18), dp(72))
+
+        if (editView != null) {
+            editView.inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            editView.movementMethod = ArrowKeyMovementMethod.getInstance()
+        } else if (readView != null) {
+            readView.setTextIsSelectable(true)
+            readView.movementMethod = ArrowKeyMovementMethod.getInstance()
+        }
+
+        val cleanMenuCallback = buildCleanActionModeCallback()
+        textView.customSelectionActionModeCallback = cleanMenuCallback
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && editView != null) {
+            editView.customInsertionActionModeCallback = cleanMenuCallback
+        }
+
+        applyStyle(initialParams)
+        val initialText = (initialParams?.get("text") as? String) ?: ""
+        val initBase = ((initialParams?.get("base") as? Number)?.toInt() ?: initialText.length)
+            .coerceIn(0, initialText.length)
+        val initExtent = ((initialParams?.get("extent") as? Number)?.toInt() ?: initBase)
+            .coerceIn(0, initialText.length)
+        setNativeTextAndSelection(initialText, initBase, initExtent)
+
+        val initFrac = (initialParams?.get("initialScrollFraction") as? Number)?.toDouble() ?: 0.0
+        if (initFrac > 0.0) {
+            scrollToFraction(initFrac)
+        } else {
+            textView.post {
+                val l = textView.layout
+                val maxY = if (l != null) {
+                    (l.height + textView.totalPaddingTop + textView.totalPaddingBottom - textView.height).coerceAtLeast(0)
+                } else {
+                    0
+                }
+                channel.invokeMethod("onScroll", mapOf("scrollY" to textView.scrollY, "maxScrollY" to maxY))
+            }
+        }
+
+        if ((initialParams?.get("autoFocus") as? Boolean) == true && editView != null) {
+            editView.post {
+                editView.requestFocus()
+                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.showSoftInput(editView, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+
+        editView?.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (suppressCallbacks) return
+                channel.invokeMethod(
+                    "onChanged",
+                    mapOf(
+                        "text" to (s?.toString() ?: ""),
+                        "base" to editView.selectionStart,
+                        "extent" to editView.selectionEnd
+                    )
+                )
+            }
+        })
+
+        val onSel: (Int, Int) -> Unit = { selStart, selEnd ->
+            if (!handlesTintedForCurrentColor) {
+                applyHandleAndCursorTint(currentHandleColor)
+            }
+            if (!suppressCallbacks) {
+                channel.invokeMethod(
+                    "onSelection",
+                    mapOf("base" to selStart, "extent" to selEnd)
+                )
+            }
+        }
+        editView?.selectionChangedCallback = onSel
+        readView?.selectionChangedCallback = onSel
+
+        val onScr: (Int, Int) -> Unit = { vert, maxY ->
+            channel.invokeMethod("onScroll", mapOf("scrollY" to vert, "maxScrollY" to maxY))
+        }
+        editView?.scrollChangedCallback = onScr
+        readView?.scrollChangedCallback = onScr
+
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setValue" -> {
+                    val newText = call.argument<String>("text") ?: ""
+                    val reqBase = call.argument<Int>("base") ?: newText.length
+                    val reqExtent = call.argument<Int>("extent") ?: reqBase
+                    setNativeTextAndSelection(newText, reqBase, reqExtent)
+                    result.success(null)
+                }
+                "setStyle" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val prevRanges = currentHighlightRanges
+                    val prevHlColor = currentHighlightColor
+                    applyStyle(args)
+                    if (isReadOnly && (currentHighlightRanges != prevRanges || currentHighlightColor != prevHlColor)) {
+                        val txt = textView.text?.toString() ?: ""
+                        setNativeTextAndSelection(txt, textView.selectionStart, textView.selectionEnd)
+                    }
+                    result.success(null)
+                }
+                "requestFocus" -> {
+                    textView.requestFocus()
+                    if (editView != null) {
+                        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                        imm?.showSoftInput(editView, InputMethodManager.SHOW_IMPLICIT)
+                    }
+                    result.success(null)
+                }
+                "scrollToEdge" -> {
+                    val toTop = (call.argument<Boolean>("toTop") ?: true)
+                    scrollToFraction(if (toTop) 0.0 else 1.0)
+                    result.success(null)
+                }
+                "scrollToFraction" -> {
+                    val f = (call.argument<Number>("fraction")?.toDouble() ?: 0.0)
+                    scrollToFraction(f)
+                    result.success(null)
+                }
+                "scrollToOffset" -> {
+                    val off = (call.argument<Int>("offset") ?: 0)
+                    scrollToOffset(off)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun pruneActionMenu(menu: Menu?) {
+        if (menu == null) return
+        val allowed = if (isReadOnly) {
+            setOf(android.R.id.copy, android.R.id.selectAll)
+        } else {
+            setOf(
+                android.R.id.copy,
+                android.R.id.cut,
+                android.R.id.paste,
+                android.R.id.selectAll
+            )
+        }
+        for (i in menu.size() - 1 downTo 0) {
+            val item = menu.getItem(i)
+            if (item.itemId !in allowed) {
+                menu.removeItem(item.itemId)
+            }
+        }
+    }
+
+    private fun buildCleanActionModeCallback(): ActionMode.Callback {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            return object : ActionMode.Callback2() {
+                override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                    pruneActionMenu(menu)
+                    return true
+                }
+                override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                    pruneActionMenu(menu)
+                    return true
+                }
+                override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean = false
+                override fun onDestroyActionMode(mode: ActionMode?) {}
+            }
+        }
+        return object : ActionMode.Callback {
+            override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                pruneActionMenu(menu)
+                return true
+            }
+            override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                pruneActionMenu(menu)
+                return true
+            }
+            override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean = false
+            override fun onDestroyActionMode(mode: ActionMode?) {}
+        }
+    }
+
+    private fun applyHandleAndCursorTint(color: Int) {
+        currentHandleColor = color
+        handlesTintedForCurrentColor = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val filter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+            fun tintOne(d: Drawable?, setter: (Drawable) -> Unit): Boolean {
+                val target = d?.mutate() ?: return false
+                try { target.setTintList(null) } catch (_: Exception) {}
+                target.colorFilter = filter
+                setter(target)
+                return true
+            }
+            val cOk = tintOne(textView.textSelectHandle) { textView.setTextSelectHandle(it) }
+            val lOk = tintOne(textView.textSelectHandleLeft) { textView.setTextSelectHandleLeft(it) }
+            val rOk = tintOne(textView.textSelectHandleRight) { textView.setTextSelectHandleRight(it) }
+            handlesTintedForCurrentColor = cOk && lOk && rOk
+            if (editView != null) {
+                val cursor = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    setSize((2.2f * density).toInt().coerceAtLeast(2), -1)
+                    setColor(color)
+                }
+                editView.textCursorDrawable = cursor
+            }
+        }
+    }
+
+    private fun buildDisplayCharSequence(raw: String): CharSequence {
+        if (!isReadOnly || currentHighlightRanges.size < 2) return raw
+        val sp = SpannableString(raw)
+        var i = 0
+        while (i + 1 < currentHighlightRanges.size) {
+            val s = currentHighlightRanges[i].coerceIn(0, raw.length)
+            val e = currentHighlightRanges[i + 1].coerceIn(0, raw.length)
+            if (e > s) {
+                sp.setSpan(BackgroundColorSpan(currentHighlightColor), s, e, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            i += 2
+        }
+        return sp
+    }
+
+    private fun setNativeTextAndSelection(newText: String, reqBase: Int, reqExtent: Int) {
+        suppressCallbacks = true
+        try {
+            if (editView != null) {
+                if (editView.text?.toString() != newText) {
+                    editView.setText(newText)
+                }
+                val len = editView.text?.length ?: 0
+                val b = reqBase.coerceIn(0, len)
+                val e = reqExtent.coerceIn(0, len)
+                if (editView.selectionStart != b || editView.selectionEnd != e) {
+                    editView.setSelection(b, e)
+                }
+            } else if (readView != null) {
+                val seq = buildDisplayCharSequence(newText)
+                readView.setText(seq, TextView.BufferType.SPANNABLE)
+                val sp = readView.text as? Spannable
+                if (sp != null) {
+                    val len = sp.length
+                    val b = reqBase.coerceIn(0, len)
+                    val e = reqExtent.coerceIn(0, len)
+                    if (b != e) {
+                        Selection.setSelection(sp, b, e)
+                    }
+                }
+            }
+        } finally {
+            suppressCallbacks = false
+        }
+    }
+
+    private fun scrollToFraction(fraction: Double) {
+        val f = fraction.coerceIn(0.0, 1.0)
+        textView.post {
+            val l = textView.layout ?: return@post
+            val maxY = (l.height + textView.totalPaddingTop + textView.totalPaddingBottom - textView.height).coerceAtLeast(0)
+            textView.scrollTo(0, (maxY * f).toInt())
+        }
+    }
+
+    private fun scrollToOffset(offset: Int) {
+        textView.post {
+            val l = textView.layout ?: return@post
+            val len = textView.text?.length ?: 0
+            val safe = offset.coerceIn(0, len)
+            val line = l.getLineForOffset(safe)
+            val targetY = (l.getLineTop(line) - textView.height / 4).coerceAtLeast(0)
+            val maxY = (l.height + textView.totalPaddingTop + textView.totalPaddingBottom - textView.height).coerceAtLeast(0)
+            textView.scrollTo(0, targetY.coerceAtMost(maxY))
+        }
+    }
+
+    private fun applyStyle(params: Map<*, *>?) {
+        if (params == null) return
+        val fontSize = (params["fontSize"] as? Number)?.toFloat() ?: 18f
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fontSize)
+
+        val textColor = (params["textColor"] as? Number)?.toInt() ?: Color.BLACK
+        textView.setTextColor(textColor)
+
+        val hintColor = (params["hintColor"] as? Number)?.toInt() ?: Color.GRAY
+        textView.setHintTextColor(hintColor)
+
+        val selColor = (params["selectionColor"] as? Number)?.toInt() ?: 0x44172B4D
+        textView.highlightColor = selColor
+
+        val handleColor = (params["handleColor"] as? Number)?.toInt() ?: currentHandleColor
+        applyHandleAndCursorTint(handleColor)
+        textView.post { applyHandleAndCursorTint(handleColor) }
+
+        val hlColor = (params["highlightColor"] as? Number)?.toInt()
+        if (hlColor != null) currentHighlightColor = hlColor
+
+        val rawRanges = params["highlightRanges"] as? List<*>
+        if (rawRanges != null) {
+            currentHighlightRanges = rawRanges.mapNotNull { (it as? Number)?.toInt() }
+        }
+
+        val hintText = params["hintText"] as? String
+        if (hintText != null && editView != null) {
+            editView.hint = hintText
+        }
+
+        val family = (params["fontFamily"] as? String) ?: "Tajawal"
+        val assetPath = when (family) {
+            "Tajawal" -> "assets/fonts/Tajawal-Regular.ttf"
+            "Cairo" -> "assets/fonts/Cairo-Regular.ttf"
+            "Almarai" -> "assets/fonts/Almarai-Regular.ttf"
+            "ReadexPro" -> "assets/fonts/ReadexPro-Regular.ttf"
+            "IBMPlexSansArabic" -> "assets/fonts/IBMPlexSansArabic-Regular.ttf"
+            "NotoSansArabic" -> "assets/fonts/NotoSansArabic-Regular.ttf"
+            "SegoeUICompat" -> "assets/fonts/SegoeUICompat-Regular.ttf"
+            "ArialCompat" -> "assets/fonts/ArialCompat-Regular.ttf"
+            "Amiri" -> "assets/fonts/Amiri-Regular.ttf"
+            "ScheherazadeNew" -> "assets/fonts/ScheherazadeNew-Regular.ttf"
+            "NotoNaskhArabic" -> "assets/fonts/NotoNaskhArabic-Regular.ttf"
+            "DroidArabicNaskh" -> "assets/fonts/DroidNaskh-Regular.ttf"
+            "PlaypenSansArabic" -> "assets/fonts/PlaypenSansArabic-Regular.ttf"
+            "ArefRuqaa" -> "assets/fonts/ArefRuqaa-Regular.ttf"
+            "ReemKufi" -> "assets/fonts/ReemKufi-Regular.ttf"
+            "DroidArabicKufi" -> "assets/fonts/DroidKufi-Regular.ttf"
+            else -> "assets/fonts/Tajawal-Regular.ttf"
+        }
+        try {
+            val lookupKey = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(assetPath)
+            textView.typeface = Typeface.createFromAsset(context.assets, lookupKey)
+        } catch (_: Exception) {
+            textView.typeface = Typeface.DEFAULT
+        }
+
+        textView.includeFontPadding = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            textView.breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
+        }
+        textView.setLineSpacing(0f, 1.48f)
+    }
+
+    override fun getView(): View = textView
+
+    override fun dispose() {
+        editView?.selectionChangedCallback = null
+        editView?.scrollChangedCallback = null
+        readView?.selectionChangedCallback = null
+        readView?.scrollChangedCallback = null
+        channel.setMethodCallHandler(null)
     }
 }

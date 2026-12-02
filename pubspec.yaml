@@ -1,7 +1,7 @@
 name: rukn_app
 description: "رُكن - المفكرة العربية والمنظم اليومي الفاخر"
 publish_to: 'none'
-version: 2.5.1+28
+version: 2.5.2+32
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -11,14 +11,14 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  shared_preferences: ^2.2.2
-  path_provider: ^2.1.2
-  share_plus: ^7.2.2
-  archive: ^3.4.10
+  shared_preferences: ^2.2.3
+  path_provider: ^2.1.3
+  share_plus: ^9.0.0
+  archive: ^3.6.1
   file_picker: ^8.0.7
   intl: any
   hijri: ^3.0.1
-  path: ^1.8.3
+  path: any
 
 dev_dependencies:
   flutter_test:
@@ -28,7 +28,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/
-
   fonts:
     - family: Tajawal
       fonts:
@@ -38,55 +37,61 @@ flutter:
     - family: Cairo
       fonts:
         - asset: assets/fonts/Cairo-Regular.ttf
-        - asset: assets/fonts/Cairo-Bold.ttf
-          weight: 700
     - family: Almarai
       fonts:
         - asset: assets/fonts/Almarai-Regular.ttf
         - asset: assets/fonts/Almarai-Bold.ttf
           weight: 700
+    - family: ReadexPro
+      fonts:
+        - asset: assets/fonts/ReadexPro-Regular.ttf
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic-Regular.ttf
+    - family: SegoeUICompat
+      fonts:
+        - asset: assets/fonts/SegoeUICompat-Regular.ttf
+        - asset: assets/fonts/SegoeUICompat-Bold.ttf
+          weight: 700
+    - family: ArialCompat
+      fonts:
+        - asset: assets/fonts/ArialCompat-Regular.ttf
     - family: Amiri
       fonts:
         - asset: assets/fonts/Amiri-Regular.ttf
         - asset: assets/fonts/Amiri-Bold.ttf
-          weight: 700
-    - family: Changa
-      fonts:
-        - asset: assets/fonts/Changa-Regular.ttf
-        - asset: assets/fonts/Changa-Bold.ttf
-          weight: 700
-    - family: Lateef
-      fonts:
-        - asset: assets/fonts/Lateef-Regular.ttf
-        - asset: assets/fonts/Lateef-Bold.ttf
           weight: 700
     - family: ScheherazadeNew
       fonts:
         - asset: assets/fonts/ScheherazadeNew-Regular.ttf
         - asset: assets/fonts/ScheherazadeNew-Bold.ttf
           weight: 700
-    - family: ReadexPro
-      fonts:
-        - asset: assets/fonts/ReadexPro-Regular.ttf
-    - family: NotoSansArabic
-      fonts:
-        - asset: assets/fonts/NotoSansArabic-Regular.ttf
     - family: NotoNaskhArabic
       fonts:
         - asset: assets/fonts/NotoNaskhArabic-Regular.ttf
-    - family: IBMPlexSansArabic
+    - family: DroidArabicNaskh
       fonts:
-        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
-        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+        - asset: assets/fonts/DroidNaskh-Regular.ttf
+        - asset: assets/fonts/DroidNaskh-Bold.ttf
           weight: 700
+    - family: PlaypenSansArabic
+      fonts:
+        - asset: assets/fonts/PlaypenSansArabic-Regular.ttf
     - family: ArefRuqaa
       fonts:
         - asset: assets/fonts/ArefRuqaa-Regular.ttf
         - asset: assets/fonts/ArefRuqaa-Bold.ttf
           weight: 700
-    - family: PlaypenSansArabic
-      fonts:
-        - asset: assets/fonts/PlaypenSansArabic-Regular.ttf
     - family: ReemKufi
       fonts:
         - asset: assets/fonts/ReemKufi-Regular.ttf
+    - family: DroidArabicKufi
+      fonts:
+        - asset: assets/fonts/DroidKufi-Regular.ttf
+        - asset: assets/fonts/DroidKufi-Bold.ttf
+          weight: 700

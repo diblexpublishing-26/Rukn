@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String kRuknAppVersion = '2.5.1';
+const String kRuknAppVersion = '2.5.2';
 
 class GulfThemeData {
   final int id;
@@ -101,14 +101,17 @@ class RuknFontOption {
   final String name;
   final String family;
   final String category;
+  final List<String> fontFamilyFallback;
 
   const RuknFontOption({
     required this.id,
     required this.name,
     required this.family,
     required this.category,
+    this.fontFamilyFallback = const [],
   });
 }
+
 
 class EditorToolDefinition {
   final String id;
@@ -160,7 +163,7 @@ class GulfThemes {
     GulfThemeData(
       id: 2,
       name: 'الإماراتي الفاخر',
-      subtitle: 'كربون وتيتانيوم ملكي مع البلاتين اللؤلؤي',
+      subtitle: 'تيتانيوم كربوني رصين مع الفضة اللؤلؤية',
       primary: Color(0xFF2D333E),
       primaryDark: Color(0xFF13161C),
       accent: Color(0xFFC9D1DC),
@@ -175,7 +178,7 @@ class GulfThemes {
     GulfThemeData(
       id: 3,
       name: 'الأزرق الكويتي',
-      subtitle: 'أزرق الخليج العميق المريح مع لمسة فضية',
+      subtitle: 'أزرق الخليج العميق المشرق مع لمسة فضية',
       primary: Color(0xFF1E4D7B),
       primaryDark: Color(0xFF102D4A),
       accent: Color(0xFFCCD6E2),
@@ -190,7 +193,7 @@ class GulfThemes {
     GulfThemeData(
       id: 4,
       name: 'العُماني السلطاني',
-      subtitle: 'أحمر سلطاني رصين مع فضة هادئة',
+      subtitle: 'أحمر راية السلطنة الوقور مع فضة هادئة',
       primary: Color(0xFF962027),
       primaryDark: Color(0xFF621116),
       accent: Color(0xFFCFD4DC),
@@ -205,7 +208,7 @@ class GulfThemes {
     GulfThemeData(
       id: 5,
       name: 'البحريني اللؤلؤي',
-      subtitle: 'ياقوتي متزن مع لؤلؤ بحريني دافئ',
+      subtitle: 'ياقوتي بحريني مريح مع بريق اللؤلؤ الدافئ',
       primary: Color(0xFF882438),
       primaryDark: Color(0xFF551321),
       accent: Color(0xFFDFC798),
@@ -220,7 +223,7 @@ class GulfThemes {
     GulfThemeData(
       id: 6,
       name: 'رمل وقهوة',
-      subtitle: 'رمال دافئة وقهوة عربية مع هيل ذهبي',
+      subtitle: 'رمال نجد الدافئة وقهوة عربية داكنة بلمسة ذهبية',
       primary: Color(0xFF5C4033),
       primaryDark: Color(0xFF3A281F),
       accent: Color(0xFFD6AE52),
@@ -235,7 +238,7 @@ class GulfThemes {
     GulfThemeData(
       id: 7,
       name: 'الليلي الماسي',
-      subtitle: 'نيلي ملكي عميق مع بريق الألماس والذهب',
+      subtitle: 'كحلي ياقوتي ملكي مع بريق الألماس والذهب',
       primary: Color(0xFF172B4D),
       primaryDark: Color(0xFF0A162B),
       accent: Color(0xFFE5BE5C),
@@ -250,7 +253,7 @@ class GulfThemes {
     GulfThemeData(
       id: 8,
       name: 'لافندر أميري',
-      subtitle: 'لافندر أميري هادئ عالي الوضوح مع فضة ناعمة',
+      subtitle: 'لافندر ملكي عميق متباين مع فضة لافندرية',
       primary: Color(0xFF5B4B8A),
       primaryDark: Color(0xFF392E5C),
       accent: Color(0xFFD6D0E8),
@@ -265,7 +268,7 @@ class GulfThemes {
     GulfThemeData(
       id: 9,
       name: 'حرير فيروزي',
-      subtitle: 'فيروزي عميق مريح للعين مع لمسة شمبانيا',
+      subtitle: 'فيروزي هادئ مشبع كالحرير مع لمسة شمبانيا',
       primary: Color(0xFF116266),
       primaryDark: Color(0xFF0A4042),
       accent: Color(0xFFDFCFAF),
@@ -280,7 +283,7 @@ class GulfThemes {
     GulfThemeData(
       id: 10,
       name: 'مخملي أرجواني',
-      subtitle: 'أرجواني مخملي متزن مع لؤلؤ وردي لطيف',
+      subtitle: 'أرجواني مخملي رصين مع وردي عتيق ناعم',
       primary: Color(0xFF682E5D),
       primaryDark: Color(0xFF40183A),
       accent: Color(0xFFE2C8D6),
@@ -295,7 +298,7 @@ class GulfThemes {
     GulfThemeData(
       id: 11,
       name: 'عقيق يماني',
-      subtitle: 'عقيق أحمر رصين على عاج دافئ مع فضة عتيقة',
+      subtitle: 'عقيق يماني مشبع على عاج دافئ مع فضة مصقولة',
       primary: Color(0xFF682320),
       primaryDark: Color(0xFF3B110F),
       accent: Color(0xFFD6CFC9),
@@ -306,11 +309,11 @@ class GulfThemes {
       textSubLight: Color(0xFF5B4B47),
       borderLight: Color(0xFFDDD4CD),
     ),
-    // 12: مِداد الصباح (جديد — فائق الوضوح والبساطة)
+    // 12: مِداد الصباح
     GulfThemeData(
       id: 12,
       name: 'مِداد الصباح',
-      subtitle: 'ورق ناصع وحِبر ياقوتي لصفاء القراءة وبساطة المظهر',
+      subtitle: 'حبر نيلي صافي مع ورق ناصع مريح للقراءة الطويلة',
       primary: Color(0xFF163E6C),
       primaryDark: Color(0xFF0C2544),
       accent: Color(0xFFE5A836),
@@ -321,11 +324,11 @@ class GulfThemes {
       textSubLight: Color(0xFF475569),
       borderLight: Color(0xFFC7D3E3),
     ),
-    // 13: عنبر ونحاس (جديد — الأفضل للوضع الليلي)
+    // 13: عنبر ونحاس
     GulfThemeData(
       id: 13,
       name: 'عنبر ونحاس',
-      subtitle: 'نحاس دافئ وعسل مضيء بأعلى تباين وثبات ليلي',
+      subtitle: 'كهرمان دافئ مضاد للإجهاد وتوهّج الإضاءة الليلية',
       primary: Color(0xFF93420F),
       primaryDark: Color(0xFF5D2707),
       accent: Color(0xFFF6D27B),
@@ -336,11 +339,11 @@ class GulfThemes {
       textSubLight: Color(0xFF694D3E),
       borderLight: Color(0xFFDECFC2),
     ),
-    // 14: غصن الزيتون الملكي (جديد — الهدوء التنفيذي وراحة العين)
+    // 14: غصن الزيتون الملكي
     GulfThemeData(
       id: 14,
       name: 'غصن الزيتون الملكي',
-      subtitle: 'زيتوني معتق ونحاس هادئ للتركيز وراحة العين الطويلة',
+      subtitle: 'أخضر زيتوني عسكري راقٍ مع نحاس عتيق مريح للعين',
       primary: Color(0xFF3B5035),
       primaryDark: Color(0xFF22301E),
       accent: Color(0xFFE0BC68),
@@ -353,7 +356,6 @@ class GulfThemes {
     ),
   ];
 
-  // الخطوط الخمسة المعتمدة فقط: هي التي يحمّلها build.yml ويسجلها في pubspec
   static const List<RuknFontOption> allFonts = [
     RuknFontOption(
       id: 'Tajawal',
@@ -374,22 +376,36 @@ class GulfThemes {
       category: 'عصري يومي',
     ),
     RuknFontOption(
-      id: 'ReadexPro',
+      id: 'Readex Pro',
       name: 'خط ريدكس برو (حداثة ودقة)',
       family: 'ReadexPro',
       category: 'عصري يومي',
     ),
     RuknFontOption(
-      id: 'IBMPlexSansArabic',
+      id: 'IBM Plex Sans Arabic',
       name: 'خط آي بي إم العربي (تقني فاخر)',
       family: 'IBMPlexSansArabic',
       category: 'عصري يومي',
     ),
     RuknFontOption(
-      id: 'NotoSansArabic',
+      id: 'Noto Sans Arabic',
       name: 'خط نوتو سانس (متوازن وشامل)',
       family: 'NotoSansArabic',
       category: 'عصري يومي',
+    ),
+    RuknFontOption(
+      id: 'SegoeUICompat',
+      name: 'خط سيجوي (هندسي عصري متناسق)',
+      family: 'SegoeUICompat',
+      category: 'عصري يومي',
+      fontFamilyFallback: ['IBMPlexSansArabic', 'sans-serif'],
+    ),
+    RuknFontOption(
+      id: 'ArialCompat',
+      name: 'خط آريال (تحريري كلاسيكي واضح)',
+      family: 'ArialCompat',
+      category: 'عصري يومي',
+      fontFamilyFallback: ['NotoSansArabic', 'sans-serif'],
     ),
     RuknFontOption(
       id: 'Amiri',
@@ -398,34 +414,48 @@ class GulfThemes {
       category: 'أدبي وتراثي',
     ),
     RuknFontOption(
-      id: 'ScheherazadeNew',
+      id: 'Scheherazade New',
       name: 'خط شهرزاد (نسخ كلاسيكي أصيل)',
       family: 'ScheherazadeNew',
       category: 'أدبي وتراثي',
     ),
     RuknFontOption(
-      id: 'NotoNaskhArabic',
+      id: 'Noto Naskh Arabic',
       name: 'خط نوتو نسخ (قراءة مطولة مريحة)',
       family: 'NotoNaskhArabic',
       category: 'أدبي وتراثي',
     ),
     RuknFontOption(
-      id: 'PlaypenSansArabic',
+      id: 'DroidArabicNaskh',
+      name: 'خط درويد نسخ (نسخ رقمي مقروء)',
+      family: 'DroidArabicNaskh',
+      category: 'أدبي وتراثي',
+      fontFamilyFallback: ['NotoNaskhArabic', 'serif'],
+    ),
+    RuknFontOption(
+      id: 'Playpen Sans Arabic',
       name: 'خط بلاي بين (يدوي ناعم مقروء للخواطر)',
       family: 'PlaypenSansArabic',
       category: 'يدوي ناعم',
     ),
     RuknFontOption(
-      id: 'ArefRuqaa',
+      id: 'Aref Ruqaa',
       name: 'خط عارف رقعة (ديواني فخم للعناوين)',
       family: 'ArefRuqaa',
       category: 'ديواني وفني',
     ),
     RuknFontOption(
-      id: 'ReemKufi',
+      id: 'Reem Kufi',
       name: 'خط ريم كوفي (كوفي هندسي عريق)',
       family: 'ReemKufi',
       category: 'ديواني وفني',
+    ),
+    RuknFontOption(
+      id: 'DroidArabicKufi',
+      name: 'خط درويد كوفي (كوفي متوازن للعناوين)',
+      family: 'DroidArabicKufi',
+      category: 'ديواني وفني',
+      fontFamilyFallback: ['ReemKufi', 'sans-serif'],
     ),
   ];
 
@@ -580,7 +610,7 @@ class AppSettingsController extends ChangeNotifier {
 
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    _themeIndex = prefs.getInt('rukn_theme_index') ?? 0;
+    _themeIndex = (prefs.getInt('rukn_theme_index') ?? 0).clamp(0, GulfThemes.allThemes.length - 1);
     _isDarkMode = prefs.getBool('rukn_dark_mode') ?? false;
     _fontFamily = prefs.getString('rukn_font_family') ?? 'Tajawal';
     // خط لطيف (Lateef) أُزيل: من كان يختاره ينتقل إلى الخط البديل المعتمد دون فقد أي إعداد آخر.
