@@ -590,7 +590,7 @@ jobs:
           name: rukn_app
           description: "رُكن - المفكرة العربية الفاخرة"
           publish_to: 'none'
-          version: 2.5.0+27
+          version: 2.5.1+28
 
           environment:
             sdk: '>=3.2.0 <4.0.0'
@@ -754,8 +754,8 @@ jobs:
                   applicationId "com.rukn.app"
                   minSdkVersion 21
                   targetSdkVersion 34
-                  versionCode 27
-                  versionName "2.5.0"
+                  versionCode 28
+                  versionName "2.5.1"
               }
 
               signingConfigs {
@@ -1315,5 +1315,5 @@ jobs:
           gh release delete latest --yes || true
           git push origin :refs/tags/latest || true
           gh release create latest Rukn-Luxury-Notepad.apk \
-            --title "رُكن - الإصدار الملكي الفاخر (Rukn v2.5.0)" \
+            --title "رُكن - الإصدار الملكي الفاخر (Rukn v2.5.1)" \
             --notes "تحميل مباشر بضغطة واحدة لتطبيق رُكن (ملف APK جاهز للتثبيت والتحديث المباشر بدون فك ضغط)."
