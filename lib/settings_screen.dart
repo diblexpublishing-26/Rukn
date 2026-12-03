@@ -107,7 +107,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                               : s.bgColor.withOpacity(0.6),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: isSelected ? item.primary : s.borderColor,
+                            color: isSelected ? s.accentInkColor : s.borderColor,
                             width: isSelected ? 1.6 : 1.0,
                           ),
                         ),
@@ -158,7 +158,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                             if (isSelected)
                               Icon(
                                 Icons.check_circle_rounded,
-                                color: item.primary,
+                                color: s.accentInkColor,
                                 size: 22,
                               ),
                           ],
@@ -236,7 +236,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                               : s.bgColor.withOpacity(0.6),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: isSelected ? s.primaryInkColor : s.borderColor,
+                            color: isSelected ? s.accentInkColor : s.borderColor,
                             width: isSelected ? 1.6 : 1.0,
                           ),
                         ),
@@ -270,7 +270,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                             if (isSelected)
                               Icon(
                                 Icons.check_circle_rounded,
-                                color: s.primaryInkColor,
+                                color: s.accentInkColor,
                                 size: 22,
                               ),
                           ],
@@ -393,7 +393,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                                   vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: s.primaryColor.withOpacity(0.12),
+                                  color: s.accentInkColor.withOpacity(0.14),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
@@ -402,7 +402,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                                     fontFamily: s.fontFamily,
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w800,
-                                    color: s.primaryInkColor,
+                                    color: s.accentInkTextColor,
                                   ),
                                 ),
                               ),
@@ -413,7 +413,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                             min: 0.85,
                             max: 1.35,
                             divisions: 10,
-                            activeColor: s.primaryInkColor,
+                            activeColor: s.accentInkColor,
                             inactiveColor: s.borderColor,
                             onChanged: (val) => s.setUiScale(val),
                           ),
@@ -436,7 +436,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                                   vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: s.primaryColor.withOpacity(0.12),
+                                  color: s.accentInkColor.withOpacity(0.14),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
@@ -445,7 +445,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                                     fontFamily: s.fontFamily,
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w800,
-                                    color: s.primaryInkColor,
+                                    color: s.accentInkTextColor,
                                   ),
                                 ),
                               ),
@@ -456,9 +456,52 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                             min: 14.0,
                             max: 30.0,
                             divisions: 16,
-                            activeColor: s.primaryInkColor,
+                            activeColor: s.accentInkColor,
                             inactiveColor: s.borderColor,
                             onChanged: (val) => s.setBaseFontSize(val),
+                          ),
+                          const Divider(height: 18),
+                          Row(
+                            children: [
+                              Text(
+                                'تباعد الأسطر',
+                                style: TextStyle(
+                                  fontFamily: s.fontFamily,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: s.textMainColor,
+                                ),
+                              ),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: s.accentInkColor.withOpacity(0.14),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  s.lineHeight.toStringAsFixed(2),
+                                  style: TextStyle(
+                                    fontFamily: s.fontFamily,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: s.accentInkTextColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Slider(
+                            value: s.lineHeight.clamp(1.0, 1.8),
+                            min: 1.00,
+                            max: 1.80,
+                            divisions: 16,
+                            activeColor: s.accentInkColor,
+                            inactiveColor: s.borderColor,
+                            onChanged: (val) => s.setLineHeight((val * 20).round() / 20.0),
                           ),
                         ],
                       ),
@@ -535,7 +578,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                                 children: [
                                   Icon(
                                     Icons.reorder_rounded,
-                                    color: s.primaryInkColor,
+                                    color: s.accentInkColor,
                                     size: 20,
                                   ),
                                   const SizedBox(width: 8),
@@ -548,7 +591,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                                           fontFamily: s.fontFamily,
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
-                                          color: s.primaryInkColor,
+                                          color: s.accentInkTextColor,
                                         ),
                                       ),
                                     ),
@@ -743,59 +786,86 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                       const SizedBox(height: 16),
 
                       // 5. حول تطبيق رُكن والحقوق المحفوظة
-                      _buildSectionCard(
-                        s: s,
-                        title: 'حول تطبيق رُكن',
-                        icon: Icons.info_outline_rounded,
-                        children: [
-                          Text(
-                            'رُكن — المفكرة العربية والمنظم اليومي الفاخر',
-                            style: TextStyle(
-                              fontFamily: s.fontFamily,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                              color: s.textMainColor,
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: s.cardColor,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: s.borderColor, width: 1.1),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(s.isDarkMode ? 0.22 : 0.04),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'الإصدار $kRuknAppVersion — جميع الحقوق محفوظة © 2026 د. حارث رجب مزود',
-                            style: TextStyle(
-                              fontFamily: s.fontFamily,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: s.textSubColor,
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.auto_stories_rounded,
+                                  color: s.accentInkColor,
+                                  size: 21,
+                                ),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Text(
+                                    'تطبيق رُكن - مفكرة عربية فاخرة لكتابة الملاحظات وقوائم المهام اليومية',
+                                    style: TextStyle(
+                                      fontFamily: s.fontFamily,
+                                      fontSize: 13.8,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.45,
+                                      color: s.accentInkTextColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: () => _showFullAboutRuknDialog(s),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: s.primaryColor,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                            const SizedBox(height: 8),
+                            Text(
+                              'الإصدار $kRuknAppVersion — جميع الحقوق محفوظة © 2026 د. حارث رجب مزود',
+                              style: TextStyle(
+                                fontFamily: s.fontFamily,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: s.textSubColor,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: () => _showFullAboutRuknDialog(s),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: s.primaryColor,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                icon: Icon(
+                                  Icons.menu_book_rounded,
+                                  color: s.accentColor,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  'حول تطبيق رُكن',
+                                  style: TextStyle(
+                                    fontFamily: s.fontFamily,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
-                              icon: Icon(
-                                Icons.menu_book_rounded,
-                                color: s.accentColor,
-                                size: 18,
-                              ),
-                              label: Text(
-                                'حول تطبيق رُكن',
-                                style: TextStyle(
-                                  fontFamily: s.fontFamily,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -922,7 +992,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                   style: TextStyle(
                     fontFamily: s.fontFamily,
                     fontWeight: FontWeight.w800,
-                    color: s.primaryInkColor,
+                    color: s.accentInkTextColor,
                   ),
                 ),
               ),
@@ -1021,7 +1091,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
         children: [
           Row(
             children: [
-              Icon(icon, color: s.primaryInkColor, size: 20),
+              Icon(icon, color: s.accentInkColor, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: (helpTitle != null && helpBody != null)
@@ -1034,7 +1104,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                           fontFamily: s.fontFamily,
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: s.primaryInkColor,
+                          color: s.accentInkTextColor,
                         ),
                       )
                     : Text(
@@ -1043,7 +1113,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                           fontFamily: s.fontFamily,
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: s.primaryInkColor,
+                          color: s.accentInkTextColor,
                         ),
                       ),
               ),
@@ -1118,7 +1188,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                 ),
                 Icon(
                   Icons.keyboard_arrow_down_rounded,
-                  color: s.primaryInkColor,
+                  color: s.accentInkColor,
                   size: 22,
                 ),
               ],
@@ -1204,7 +1274,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(11),
-              borderSide: BorderSide(color: s.primaryInkColor, width: 1.4),
+              borderSide: BorderSide(color: s.accentInkColor, width: 1.4),
             ),
           ),
         ),
@@ -1321,7 +1391,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                       fontFamily: s.fontFamily,
                       fontSize: 16.5,
                       fontWeight: FontWeight.w800,
-                      color: s.primaryInkColor,
+                      color: s.accentInkTextColor,
                     ),
                   ),
                 ],
@@ -1359,7 +1429,7 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                   '• وضع قوائم المهام والمشتريات التفاعلية مع الترتيب والشطب وحساب المبالغ والأرقام.\n'
                   '• محرك بحث وتنسيق عربي يتجاهل التشكيل والهمزات، مع تحويل فوري بين الأرقام العربية (٠١٢٣) والإنجليزية (0123).\n'
                   '• حفظ تلقائي فوري ومسودات أمان طارئة مع نسخ احتياطية مضغوطة (ZIP).\n'
-                  '• 15 ثيماً فاخراً متوازناً في الوضعين النهاري والليلي مع 16 خطاً عربياً أصيلاً وحديثاً وتحديد نصي متطابق في القراءة والتحرير.',
+                  '• 15 ثيماً فاخراً متوازناً في الوضعين النهاري والليلي مع 16 خطاً عربياً أصيلاً وتحكم رقمي بتباعد الأسطر وتحديد نصي متطابق في القراءة والتحرير.',
                   style: TextStyle(
                     fontFamily: s.fontFamily,
                     fontSize: 12.8,
@@ -1577,7 +1647,8 @@ Future<void> showRuknToolbarCustomizer(
                               ),
                               Checkbox(
                                 value: isVisible,
-                                activeColor: s.primaryInkColor,
+                                activeColor: s.accentInkColor,
+                                checkColor: s.isDarkMode ? const Color(0xFF111827) : Colors.white,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(5),
                                 ),

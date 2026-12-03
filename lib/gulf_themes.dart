@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String kRuknAppVersion = '2.5.2';
+const String kRuknAppVersion = '2.5.3';
 
 class GulfThemeData {
   final int id;
@@ -514,6 +514,7 @@ class AppSettingsController extends ChangeNotifier {
   bool _isDarkMode = false;
   String _fontFamily = 'Tajawal';
   double _baseFontSize = 18.0;
+  double _lineHeight = 1.45;
   double _uiScale = 1.0;
 
   String _userName = '';
@@ -535,6 +536,7 @@ class AppSettingsController extends ChangeNotifier {
   bool get isDarkMode => _isDarkMode;
   String get fontFamily => _fontFamily;
   double get baseFontSize => _baseFontSize;
+  double get lineHeight => _lineHeight;
   double get uiScale => _uiScale;
 
   /// معايرة الحجم البصري: كل الخطوط المعتمدة الآن بحجم بصري متقارب، فلا حاجة لمعامل خاص.
@@ -622,6 +624,7 @@ class AppSettingsController extends ChangeNotifier {
       _fontFamily = 'Tajawal';
     }
     _baseFontSize = prefs.getDouble('rukn_base_font_size') ?? 18.0;
+    _lineHeight = (prefs.getDouble('rukn_line_height') ?? 1.45).clamp(1.0, 1.8);
     _uiScale = (prefs.getDouble('rukn_ui_scale') ?? 1.0).clamp(0.85, 1.35);
 
     _userName = prefs.getString('rukn_user_name') ?? '';
@@ -690,6 +693,13 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('rukn_base_font_size', _baseFontSize);
+  }
+
+  Future<void> setLineHeight(double value) async {
+    _lineHeight = value.clamp(1.0, 1.8);
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('rukn_line_height', _lineHeight);
   }
 
   Future<void> setUiScale(double value) async {

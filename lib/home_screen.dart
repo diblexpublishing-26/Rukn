@@ -1222,7 +1222,7 @@ class _HomeScreenState extends State<HomeScreen> {
     bool isDestructive = false,
   }) {
     final color = isDestructive ? const Color(0xFFDC2626) : s.textMainColor;
-    final iconColor = isDestructive ? const Color(0xFFDC2626) : s.accentColor;
+    final iconColor = isDestructive ? const Color(0xFFDC2626) : s.accentInkColor;
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -2320,7 +2320,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             },
                       icon: Icon(
                         Icons.create_new_folder_outlined,
-                        color: s.primaryInkColor,
+                        color: s.accentInkColor,
                         size: 21,
                       ),
                       label: Text(
@@ -2567,7 +2567,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             fontWeight:
                                 selected ? FontWeight.w800 : FontWeight.w600,
                             color: selected
-                                ? s.primaryInkColor
+                                ? s.accentInkTextColor
                                 : s.textSubColor,
                           ),
                         ),
@@ -2628,7 +2628,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Icon(
                 Icons.checklist_rtl_rounded,
                 size: 15,
-                color: s.primaryInkColor,
+                color: s.accentInkColor,
               ),
               const SizedBox(width: 6),
             ],
@@ -2809,7 +2809,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Icon(
                     Icons.checklist_rtl_rounded,
                     size: 16,
-                    color: s.primaryInkColor,
+                    color: s.accentInkColor,
                   ),
                   const SizedBox(width: 6),
                 ],
@@ -2932,7 +2932,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontFamily: s.fontFamily,
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: s.primaryInkColor,
+                          color: s.accentInkTextColor,
                         ),
                       );
                     },

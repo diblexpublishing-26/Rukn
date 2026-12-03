@@ -1,7 +1,7 @@
 name: rukn_app
 description: "رُكن - المفكرة العربية والمنظم اليومي الفاخر"
 publish_to: 'none'
-version: 2.5.2+32
+version: 2.5.3+33
 
 environment:
   sdk: '>=3.2.0 <4.0.0'

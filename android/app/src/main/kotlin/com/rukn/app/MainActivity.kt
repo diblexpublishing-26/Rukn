@@ -664,6 +664,12 @@ class RuknNativeEditorView(
                     }
                     result.success(null)
                 }
+                "hideKeyboard" -> {
+                    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                    imm?.hideSoftInputFromWindow(textView.windowToken, 0)
+                    textView.clearFocus()
+                    result.success(null)
+                }
                 "scrollToEdge" -> {
                     val toTop = (call.argument<Boolean>("toTop") ?: true)
                     scrollToFraction(if (toTop) 0.0 else 1.0)
@@ -889,12 +895,17 @@ class RuknNativeEditorView(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             textView.breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
         }
-        textView.setLineSpacing(0f, 1.48f)
+        val lineSpacing = ((params["lineSpacing"] as? Number)?.toFloat() ?: 1.45f).coerceIn(1.0f, 1.85f)
+        textView.setLineSpacing(0f, lineSpacing)
     }
 
     override fun getView(): View = textView
 
     override fun dispose() {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(textView.windowToken, 0)
+        textView.clearFocus()
+        textView.visibility = View.GONE
         editView?.selectionChangedCallback = null
         editView?.scrollChangedCallback = null
         readView?.selectionChangedCallback = null

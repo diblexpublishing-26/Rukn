@@ -76,9 +76,9 @@ class RuknLuxuryApp extends StatelessWidget {
             primaryColor: primary,
             fontFamily: fontFamily,
             textSelectionTheme: TextSelectionThemeData(
-              cursorColor: settings.primaryInkColor,
-              selectionColor: settings.primaryInkColor.withOpacity(0.28),
-              selectionHandleColor: settings.primaryInkColor,
+              cursorColor: settings.accentInkColor,
+              selectionColor: settings.accentInkColor.withOpacity(0.28),
+              selectionHandleColor: settings.accentInkColor,
             ),
             colorScheme: ColorScheme.fromSeed(
               seedColor: primary,

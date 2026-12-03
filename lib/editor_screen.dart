@@ -2,8 +2,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import 'gulf_themes.dart';
 import 'luxury_ui.dart';
@@ -57,6 +57,7 @@ class _EditorScreenState extends State<EditorScreen>
   final FocusNode _checklistFocusNode = FocusNode();
   bool _isToolbarExpanded = true;
   bool _wasCompactLandscapeEditing = false;
+  bool _isClosing = false;
   double _zoomFactor = 1.0;
 
   // البحث الذكي داخل المذكرة
@@ -382,12 +383,26 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  Future<void> _handleSafeExit() async {
+    if (_isClosing) return;
+    setState(() => _isClosing = true);
+    _editorFocusNode.unfocus();
+    _checklistFocusNode.unfocus();
+    _activeNativeEditor?.hideKeyboard();
+    SystemChannels.textInput.invokeMethod('TextInput.hide').catchError((_) => null);
+    await _flushSaveNow();
+    await Future.delayed(const Duration(milliseconds: 35));
+    if (mounted) Navigator.of(context).pop();
+  }
+
   // التبديل السلس بين وضع القراءة ووضع التحرير مع حفظ نسبة التمرير
   void _toggleReadEditMode() {
     RuknHaptics.light();
     if (_isEditMode) {
       _flushSaveNow();
       _editorFocusNode.unfocus();
+      _activeNativeEditor?.hideKeyboard();
+      SystemChannels.textInput.invokeMethod('TextInput.hide').catchError((_) => null);
       _focusEditorOnNextCreate = false;
     } else {
       _focusEditorOnNextCreate = true;
@@ -1055,8 +1070,7 @@ class _EditorScreenState extends State<EditorScreen>
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        await _flushSaveNow();
-        if (mounted) Navigator.of(context).pop();
+        await _handleSafeExit();
       },
       child: Directionality(
       textDirection: TextDirection.rtl,
@@ -1078,7 +1092,9 @@ class _EditorScreenState extends State<EditorScreen>
             Expanded(
               child: Stack(
                 children: [
-                  if (_isChecklistMode && !_editChecklistAsText)
+                  if (_isClosing)
+                    ColoredBox(color: s.paperColor)
+                  else if (_isChecklistMode && !_editChecklistAsText)
                     Directionality(
                       textDirection: TextDirection.ltr,
                       child: RawScrollbar(
@@ -1198,10 +1214,7 @@ class _EditorScreenState extends State<EditorScreen>
             children: [
               // زر رجوع بنفس ارتفاع أزرار الشريط العلوي تماماً
               RuknSpringButton(
-                onTap: () async {
-                  await _flushSaveNow();
-                  if (mounted) Navigator.of(context).pop();
-                },
+                onTap: _handleSafeExit,
                 child: Container(
                   width: ctrlH,
                   height: ctrlH,
@@ -1347,23 +1360,34 @@ class _EditorScreenState extends State<EditorScreen>
                 RuknSpringButton(
                   onTap: () async {
                     RuknHaptics.selection();
+                    _editorFocusNode.unfocus();
+                    _checklistFocusNode.unfocus();
+                    _activeNativeEditor?.hideKeyboard();
+                    SystemChannels.textInput.invokeMethod('TextInput.hide').catchError((_) => null);
+                    await _flushSaveNow();
                     await v.toggleChecklistMode(widget.note);
-                    if (mounted) {
-                      setState(() {
-                        _isChecklistMode = !_isChecklistMode;
-                        _editChecklistAsText = false;
-                        if (_isChecklistMode) {
-                          _editorFocusNode.unfocus();
-                        }
-                      });
-                      showRuknToast(
-                        context,
-                        s,
-                        _isChecklistMode
-                            ? 'تم التبديل إلى وضع قائمة المهام والمشتريات'
-                            : 'تم التبديل إلى وضع الملف النصي',
-                      );
+                    if (!mounted) return;
+                    RuknNoteFile? refreshed;
+                    for (final item in v.notes) {
+                      if (item.file.path == widget.note.file.path || item.title == widget.note.title) {
+                        refreshed = item;
+                        break;
+                      }
                     }
+                    final nextChecklist = refreshed?.isChecklist ?? !_isChecklistMode;
+                    setState(() {
+                      _isChecklistMode = nextChecklist;
+                      _editChecklistAsText = false;
+                      _isEditMode = false;
+                      _focusEditorOnNextCreate = false;
+                    });
+                    showRuknToast(
+                      context,
+                      s,
+                      nextChecklist
+                          ? 'تم التبديل إلى وضع قائمة المهام والمشتريات'
+                          : 'تم التبديل إلى وضع الملف النصي',
+                    );
                   },
                   child: Container(
                     width: ctrlH,
@@ -1391,14 +1415,26 @@ class _EditorScreenState extends State<EditorScreen>
                 onTap: () {
                   if (_isChecklistMode) {
                     RuknHaptics.selection();
-                    setState(() {
-                      _editChecklistAsText = !_editChecklistAsText;
-                      if (_editChecklistAsText) {
+                    if (_editChecklistAsText) {
+                      _flushSaveNow();
+                      _editorFocusNode.unfocus();
+                      _activeNativeEditor?.hideKeyboard();
+                      SystemChannels.textInput.invokeMethod('TextInput.hide').catchError((_) => null);
+                      _focusEditorOnNextCreate = false;
+                      setState(() {
+                        _editChecklistAsText = false;
+                        _isEditMode = false;
+                      });
+                    } else {
+                      _focusEditorOnNextCreate = true;
+                      setState(() {
+                        _editChecklistAsText = true;
                         _isEditMode = true;
-                      } else {
-                        _editorFocusNode.unfocus();
-                      }
-                    });
+                      });
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        _focusEditorOnNextCreate = false;
+                      });
+                    }
                   } else {
                     _toggleReadEditMode();
                   }
@@ -1876,7 +1912,7 @@ class _EditorScreenState extends State<EditorScreen>
                     value: progress,
                     minHeight: 7,
                     backgroundColor: s.bgColor,
-                    valueColor: AlwaysStoppedAnimation<Color>(s.primaryColor),
+                    valueColor: AlwaysStoppedAnimation<Color>(s.accentInkColor),
                   ),
                 ),
               ],
@@ -2010,7 +2046,8 @@ class _EditorScreenState extends State<EditorScreen>
                   children: [
                     Checkbox(
                       value: item.done,
-                      activeColor: s.primaryColor,
+                      activeColor: s.accentInkColor,
+                      checkColor: s.isDarkMode ? const Color(0xFF111827) : Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                       onChanged: (val) {
                         RuknHaptics.selection();
@@ -2029,7 +2066,7 @@ class _EditorScreenState extends State<EditorScreen>
                           style: TextStyle(
                             fontFamily: s.fontFamily,
                             fontSize: fontSize.clamp(14.0, 22.0),
-                            height: 1.55,
+                            height: s.lineHeight,
                             fontWeight: item.done ? FontWeight.w500 : FontWeight.w700,
                             color: item.done ? s.textSubColor : s.textMainColor,
                             decoration: item.done
@@ -2081,10 +2118,11 @@ class _EditorScreenState extends State<EditorScreen>
       autoFocus: !readOnly && _focusEditorOnNextCreate,
       fontFamily: s.fontFamily,
       fontSize: fontSize,
+      lineHeight: s.lineHeight,
       textColor: s.textMainColor,
       hintColor: s.textSubColor.withOpacity(0.55),
-      selectionColor: s.primaryInkColor.withOpacity(0.28),
-      handleColor: s.primaryInkColor,
+      selectionColor: s.accentInkColor.withOpacity(0.28),
+      handleColor: s.accentInkColor,
       highlightColor: s.accentColor.withOpacity(0.45),
       highlightRanges: readOnly ? _computeFlatHighlightRanges() : const [],
       initialScrollFraction: _nativeScrollFraction,
@@ -2189,6 +2227,7 @@ class _RuknNativeAndroidEditor extends StatefulWidget {
   final bool autoFocus;
   final String fontFamily;
   final double fontSize;
+  final double lineHeight;
   final Color textColor;
   final Color hintColor;
   final Color selectionColor;
@@ -2206,6 +2245,7 @@ class _RuknNativeAndroidEditor extends StatefulWidget {
     required this.autoFocus,
     required this.fontFamily,
     required this.fontSize,
+    required this.lineHeight,
     required this.textColor,
     required this.hintColor,
     required this.selectionColor,
@@ -2251,6 +2291,7 @@ class _RuknNativeAndroidEditorState extends State<_RuknNativeAndroidEditor> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.fontFamily != widget.fontFamily ||
         oldWidget.fontSize != widget.fontSize ||
+        oldWidget.lineHeight != widget.lineHeight ||
         oldWidget.textColor != widget.textColor ||
         oldWidget.hintColor != widget.hintColor ||
         oldWidget.selectionColor != widget.selectionColor ||
@@ -2263,6 +2304,10 @@ class _RuknNativeAndroidEditorState extends State<_RuknNativeAndroidEditor> {
 
   void requestFocus() {
     _channel?.invokeMethod('requestFocus').catchError((_) => null);
+  }
+
+  void hideKeyboard() {
+    _channel?.invokeMethod('hideKeyboard').catchError((_) => null);
   }
 
   void scrollToEdge(bool toTop) {
@@ -2286,6 +2331,7 @@ class _RuknNativeAndroidEditorState extends State<_RuknNativeAndroidEditor> {
         'autoFocus': widget.autoFocus,
         'fontFamily': widget.fontFamily,
         'fontSize': widget.fontSize,
+        'lineSpacing': widget.lineHeight,
         'textColor': widget.textColor.value,
         'hintColor': widget.hintColor.value,
         'selectionColor': widget.selectionColor.value,

@@ -410,7 +410,7 @@ class _RuknShareCardStudioSheetState extends State<_RuknShareCardStudioSheet> {
                     decoration: BoxDecoration(
                       color: s.bgColor,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: s.primaryInkColor, width: 1.2),
+                      border: Border.all(color: s.accentInkColor, width: 1.2),
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -421,7 +421,7 @@ class _RuknShareCardStudioSheetState extends State<_RuknShareCardStudioSheet> {
                           children: [
                             Icon(
                               Icons.download_rounded,
-                              color: s.primaryInkColor,
+                              color: s.accentInkColor,
                               size: 18,
                             ),
                             const SizedBox(width: 4),
@@ -431,7 +431,7 @@ class _RuknShareCardStudioSheetState extends State<_RuknShareCardStudioSheet> {
                                 fontFamily: s.fontFamily,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: s.primaryInkColor,
+                                color: s.accentInkTextColor,
                               ),
                             ),
                           ],
