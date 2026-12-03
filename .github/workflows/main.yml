@@ -556,7 +556,7 @@ jobs:
           def fetch_first(dest, urls):
               for u in urls:
                   try:
-                      req = urllib.request.Request(u, headers={"User-Agent": "RuknBuilder/2.5.2"})
+                      req = urllib.request.Request(u, headers={"User-Agent": "RuknBuilder/2.5.3"})
                       with urllib.request.urlopen(req, timeout=25) as resp:
                           data = resp.read()
                       with open(dest, "wb") as out:
@@ -655,7 +655,7 @@ jobs:
           name: rukn_app
           description: "رُكن - المفكرة العربية والمنظم اليومي الفاخر"
           publish_to: 'none'
-          version: 2.5.2+32
+          version: 2.5.3+33
           environment:
             sdk: '>=3.2.0 <4.0.0'
           dependencies:
@@ -827,8 +827,8 @@ jobs:
                   applicationId "com.rukn.app"
                   minSdkVersion 21
                   targetSdkVersion 34
-                  versionCode 32
-                  versionName "2.5.2"
+                  versionCode 33
+                  versionName "2.5.3"
               }
 
               signingConfigs {
@@ -1637,6 +1637,12 @@ jobs:
                               }
                               result.success(null)
                           }
+                          "hideKeyboard" -> {
+                              val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                              imm?.hideSoftInputFromWindow(textView.windowToken, 0)
+                              textView.clearFocus()
+                              result.success(null)
+                          }
                           "scrollToEdge" -> {
                               val toTop = (call.argument<Boolean>("toTop") ?: true)
                               scrollToFraction(if (toTop) 0.0 else 1.0)
@@ -1862,12 +1868,17 @@ jobs:
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                       textView.breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
                   }
-                  textView.setLineSpacing(0f, 1.48f)
+                  val lineSpacing = ((params["lineSpacing"] as? Number)?.toFloat() ?: 1.45f).coerceIn(1.0f, 1.85f)
+                  textView.setLineSpacing(0f, lineSpacing)
               }
 
               override fun getView(): View = textView
 
               override fun dispose() {
+                  val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                  imm?.hideSoftInputFromWindow(textView.windowToken, 0)
+                  textView.clearFocus()
+                  textView.visibility = View.GONE
                   editView?.selectionChangedCallback = null
                   editView?.scrollChangedCallback = null
                   readView?.selectionChangedCallback = null
@@ -1898,5 +1909,5 @@ jobs:
           gh release delete latest --yes || true
           git push origin :refs/tags/latest || true
           gh release create latest Rukn-Luxury-Notepad.apk \
-            --title "رُكن - الإصدار الكامل (Rukn v2.5.2)" \
+            --title "رُكن - الإصدار الكامل (Rukn v2.5.3)" \
             --notes "تحميل مباشر بضغطة واحدة لتطبيق رُكن (ملف APK جاهز للتثبيت والتحديث المباشر بدون فك ضغط)."
