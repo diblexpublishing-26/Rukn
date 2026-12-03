@@ -973,6 +973,7 @@ jobs:
           cat << 'EOF' > android/app/src/main/kotlin/com/rukn/app/MainActivity.kt
           package com.rukn.app
 
+          import android.animation.ObjectAnimator
           import android.app.Activity
           import android.content.ContentValues
           import android.content.Context
@@ -1006,7 +1007,10 @@ jobs:
           import android.view.MenuItem
           import android.view.View
           import android.view.ViewGroup
+          import android.view.ViewTreeObserver
           import android.view.WindowManager
+          import android.view.animation.DecelerateInterpolator
+          import android.view.inputmethod.EditorInfo
           import android.view.inputmethod.InputMethodManager
           import android.widget.EditText
           import android.widget.TextView
@@ -1508,8 +1512,10 @@ jobs:
               private var suppressCallbacks = false
               private var currentHandleColor: Int = Color.parseColor("#172B4D")
               private var handlesTintedForCurrentColor = false
+              private var isTintingHandles = false
               private var currentHighlightColor: Int = Color.argb(115, 229, 190, 92)
               private var currentHighlightRanges: List<Int> = emptyList()
+              private var scrollAnimator: ObjectAnimator? = null
 
               init {
                   fun dp(v: Int): Int = (v * density).toInt()
@@ -1519,21 +1525,26 @@ jobs:
                       ViewGroup.LayoutParams.MATCH_PARENT
                   )
                   textView.background = null
-                  textView.gravity = Gravity.TOP or Gravity.RIGHT
-                  textView.textDirection = View.TEXT_DIRECTION_RTL
-                  textView.textAlignment = View.TEXT_ALIGNMENT_GRAVITY
+                  // دعم محاذاة واتجاه ثنائي اللغة (العربية من اليمين والإنجليزية من اليسار) حتى لا يتعارض سحب مقابض التحديد الإنجليزية
+                  textView.gravity = Gravity.TOP or Gravity.START
+                  textView.textDirection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      View.TEXT_DIRECTION_FIRST_STRONG_RTL
+                  } else {
+                      View.TEXT_DIRECTION_FIRST_STRONG
+                  }
+                  textView.textAlignment = View.TEXT_ALIGNMENT_TEXT_START
                   textView.isVerticalScrollBarEnabled = true
                   textView.isHorizontalScrollBarEnabled = false
-                  textView.setPadding(dp(20), dp(10), dp(18), dp(72))
+                  textView.setPadding(dp(20), dp(10), dp(18), dp(76))
 
                   if (editView != null) {
                       editView.inputType = InputType.TYPE_CLASS_TEXT or
                           InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                           InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                      editView.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI
                       editView.movementMethod = ArrowKeyMovementMethod.getInstance()
                   } else if (readView != null) {
                       readView.setTextIsSelectable(true)
-                      readView.movementMethod = ArrowKeyMovementMethod.getInstance()
                   }
 
                   val cleanMenuCallback = buildCleanActionModeCallback()
@@ -1552,15 +1563,10 @@ jobs:
 
                   val initFrac = (initialParams?.get("initialScrollFraction") as? Number)?.toDouble() ?: 0.0
                   if (initFrac > 0.0) {
-                      scrollToFraction(initFrac)
+                      scrollToFraction(initFrac, animate = false)
                   } else {
-                      textView.post {
-                          val l = textView.layout
-                          val maxY = if (l != null) {
-                              (l.height + textView.totalPaddingTop + textView.totalPaddingBottom - textView.height).coerceAtLeast(0)
-                          } else {
-                              0
-                          }
+                      whenLayoutReady {
+                          val maxY = computeMaxScrollY()
                           channel.invokeMethod("onScroll", mapOf("scrollY" to textView.scrollY, "maxScrollY" to maxY))
                       }
                   }
@@ -1590,7 +1596,7 @@ jobs:
                   })
 
                   val onSel: (Int, Int) -> Unit = { selStart, selEnd ->
-                      if (!handlesTintedForCurrentColor) {
+                      if (!handlesTintedForCurrentColor && !isTintingHandles) {
                           applyHandleAndCursorTint(currentHandleColor)
                       }
                       if (!suppressCallbacks) {
@@ -1645,12 +1651,12 @@ jobs:
                           }
                           "scrollToEdge" -> {
                               val toTop = (call.argument<Boolean>("toTop") ?: true)
-                              scrollToFraction(if (toTop) 0.0 else 1.0)
+                              scrollToEdge(toTop)
                               result.success(null)
                           }
                           "scrollToFraction" -> {
                               val f = (call.argument<Number>("fraction")?.toDouble() ?: 0.0)
-                              scrollToFraction(f)
+                              scrollToFraction(f, animate = false)
                               result.success(null)
                           }
                           "scrollToOffset" -> {
@@ -1713,28 +1719,38 @@ jobs:
               }
 
               private fun applyHandleAndCursorTint(color: Int) {
+                  if (handlesTintedForCurrentColor && color == currentHandleColor) return
                   currentHandleColor = color
                   handlesTintedForCurrentColor = false
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                      val filter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
-                      fun tintOne(d: Drawable?, setter: (Drawable) -> Unit): Boolean {
-                          val target = d?.mutate() ?: return false
-                          try { target.setTintList(null) } catch (_: Exception) {}
-                          target.colorFilter = filter
-                          setter(target)
-                          return true
-                      }
-                      val cOk = tintOne(textView.textSelectHandle) { textView.setTextSelectHandle(it) }
-                      val lOk = tintOne(textView.textSelectHandleLeft) { textView.setTextSelectHandleLeft(it) }
-                      val rOk = tintOne(textView.textSelectHandleRight) { textView.setTextSelectHandleRight(it) }
-                      handlesTintedForCurrentColor = cOk && lOk && rOk
-                      if (editView != null) {
-                          val cursor = GradientDrawable().apply {
-                              shape = GradientDrawable.RECTANGLE
-                              setSize((2.2f * density).toInt().coerceAtLeast(2), -1)
-                              setColor(color)
+                      isTintingHandles = true
+                      try {
+                          val filter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+                          fun tintOne(d: Drawable?, setter: (Drawable) -> Unit): Boolean {
+                              val target = d?.mutate() ?: return false
+                              try { target.setTintList(null) } catch (_: Exception) {}
+                              target.colorFilter = filter
+                              setter(target)
+                              return true
                           }
-                          editView.textCursorDrawable = cursor
+                          val cOk = if (editView != null) {
+                              tintOne(textView.textSelectHandle) { textView.setTextSelectHandle(it) }
+                          } else {
+                              true
+                          }
+                          val lOk = tintOne(textView.textSelectHandleLeft) { textView.setTextSelectHandleLeft(it) }
+                          val rOk = tintOne(textView.textSelectHandleRight) { textView.setTextSelectHandleRight(it) }
+                          handlesTintedForCurrentColor = cOk && lOk && rOk
+                          if (editView != null) {
+                              val cursor = GradientDrawable().apply {
+                                  shape = GradientDrawable.RECTANGLE
+                                  setSize((2.2f * density).toInt().coerceAtLeast(2), -1)
+                                  setColor(color)
+                              }
+                              editView.textCursorDrawable = cursor
+                          }
+                      } finally {
+                          isTintingHandles = false
                       }
                   }
               }
@@ -1785,24 +1801,108 @@ jobs:
                   }
               }
 
-              private fun scrollToFraction(fraction: Double) {
+              private fun computeMaxScrollY(): Int {
+                  val l = textView.layout ?: return 0
+                  return (l.height + textView.totalPaddingTop + textView.totalPaddingBottom - textView.height)
+                      .coerceAtLeast(0)
+              }
+
+              private fun whenLayoutReady(action: () -> Unit) {
+                  if (textView.layout != null && textView.height > 0) {
+                      textView.post {
+                          if (textView.layout != null && textView.height > 0) action()
+                      }
+                      return
+                  }
+                  val vto = textView.viewTreeObserver
+                  if (vto.isAlive) {
+                      vto.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+                          override fun onGlobalLayout() {
+                              if (textView.layout != null && textView.height > 0) {
+                                  if (textView.viewTreeObserver.isAlive) {
+                                      textView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                                  }
+                                  action()
+                              }
+                          }
+                      })
+                  }
+              }
+
+              private fun animateScrollY(targetY: Int, maxY: Int) {
+                  scrollAnimator?.cancel()
+                  val safeTarget = targetY.coerceIn(0, maxY)
+                  val startY = textView.scrollY
+                  if (kotlin.math.abs(safeTarget - startY) <= 4) {
+                      textView.scrollTo(textView.scrollX, safeTarget)
+                      textView.awakenScrollBars()
+                      textView.postInvalidateOnAnimation()
+                      channel.invokeMethod("onScroll", mapOf("scrollY" to safeTarget, "maxScrollY" to maxY))
+                      return
+                  }
+                  scrollAnimator = ObjectAnimator.ofInt(textView, "scrollY", startY, safeTarget).apply {
+                      duration = 260L
+                      interpolator = DecelerateInterpolator()
+                      addListener(object : android.animation.AnimatorListenerAdapter() {
+                          override fun onAnimationEnd(animation: android.animation.Animator) {
+                              textView.awakenScrollBars()
+                              textView.postInvalidateOnAnimation()
+                              channel.invokeMethod("onScroll", mapOf("scrollY" to textView.scrollY, "maxScrollY" to maxY))
+                          }
+                      })
+                      start()
+                  }
+                  textView.awakenScrollBars()
+              }
+
+              private fun scrollToEdge(toTop: Boolean) {
+                  whenLayoutReady {
+                      val maxY = computeMaxScrollY()
+                      val targetY = if (toTop) 0 else maxY
+                      // في وضع التحرير وعند عدم وجود تحديد نصي: نقل المؤشر يمنع EditText من الرجوع لموضع المؤشر السابق
+                      if (editView != null && editView.selectionStart == editView.selectionEnd) {
+                          suppressCallbacks = true
+                          try {
+                              val targetOffset = if (toTop) 0 else (editView.text?.length ?: 0)
+                              editView.setSelection(targetOffset)
+                              channel.invokeMethod(
+                                  "onSelection",
+                                  mapOf("base" to targetOffset, "extent" to targetOffset)
+                              )
+                          } finally {
+                              suppressCallbacks = false
+                          }
+                      }
+                      animateScrollY(targetY, maxY)
+                  }
+              }
+
+              private fun scrollToFraction(fraction: Double, animate: Boolean = false) {
                   val f = fraction.coerceIn(0.0, 1.0)
-                  textView.post {
-                      val l = textView.layout ?: return@post
-                      val maxY = (l.height + textView.totalPaddingTop + textView.totalPaddingBottom - textView.height).coerceAtLeast(0)
-                      textView.scrollTo(0, (maxY * f).toInt())
+                  whenLayoutReady {
+                      val maxY = computeMaxScrollY()
+                      val targetY = (maxY * f).toInt().coerceIn(0, maxY)
+                      if (animate) {
+                          animateScrollY(targetY, maxY)
+                      } else {
+                          scrollAnimator?.cancel()
+                          textView.scrollTo(textView.scrollX, targetY)
+                          textView.awakenScrollBars()
+                          textView.postInvalidateOnAnimation()
+                          channel.invokeMethod("onScroll", mapOf("scrollY" to targetY, "maxScrollY" to maxY))
+                      }
                   }
               }
 
               private fun scrollToOffset(offset: Int) {
-                  textView.post {
-                      val l = textView.layout ?: return@post
+                  whenLayoutReady {
+                      val l = textView.layout ?: return@whenLayoutReady
                       val len = textView.text?.length ?: 0
                       val safe = offset.coerceIn(0, len)
                       val line = l.getLineForOffset(safe)
                       val targetY = (l.getLineTop(line) - textView.height / 4).coerceAtLeast(0)
-                      val maxY = (l.height + textView.totalPaddingTop + textView.totalPaddingBottom - textView.height).coerceAtLeast(0)
-                      textView.scrollTo(0, targetY.coerceAtMost(maxY))
+                      val maxY = computeMaxScrollY()
+                      animateScrollY(targetY.coerceAtMost(maxY), maxY)
                   }
               }
 
@@ -1821,6 +1921,9 @@ jobs:
                   textView.highlightColor = selColor
 
                   val handleColor = (params["handleColor"] as? Number)?.toInt() ?: currentHandleColor
+                  if (handleColor != currentHandleColor) {
+                      handlesTintedForCurrentColor = false
+                  }
                   applyHandleAndCursorTint(handleColor)
                   textView.post { applyHandleAndCursorTint(handleColor) }
 
@@ -1864,17 +1967,19 @@ jobs:
                       textView.typeface = Typeface.DEFAULT
                   }
 
-                  textView.includeFontPadding = true
+                  val lineSpacing = ((params["lineSpacing"] as? Number)?.toFloat() ?: 1.45f).coerceIn(0.80f, 1.85f)
+                  textView.includeFontPadding = lineSpacing >= 1.0f
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                       textView.breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
                   }
-                  val lineSpacing = ((params["lineSpacing"] as? Number)?.toFloat() ?: 1.45f).coerceIn(1.0f, 1.85f)
                   textView.setLineSpacing(0f, lineSpacing)
               }
 
               override fun getView(): View = textView
 
               override fun dispose() {
+                  scrollAnimator?.cancel()
+                  scrollAnimator = null
                   val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                   imm?.hideSoftInputFromWindow(textView.windowToken, 0)
                   textView.clearFocus()
