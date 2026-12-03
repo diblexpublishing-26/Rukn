@@ -467,6 +467,10 @@ class SelectionAwareEditText(context: Context) : EditText(context) {
     var selectionChangedCallback: ((Int, Int) -> Unit)? = null
     var scrollChangedCallback: ((Int, Int) -> Unit)? = null
 
+    fun revealScrollBars() {
+        awakenScrollBars()
+    }
+
     override fun onSelectionChanged(selStart: Int, selEnd: Int) {
         super.onSelectionChanged(selStart, selEnd)
         selectionChangedCallback?.invoke(selStart, selEnd)
@@ -487,6 +491,10 @@ class SelectionAwareEditText(context: Context) : EditText(context) {
 class SelectionAwareTextView(context: Context) : TextView(context) {
     var selectionChangedCallback: ((Int, Int) -> Unit)? = null
     var scrollChangedCallback: ((Int, Int) -> Unit)? = null
+
+    fun revealScrollBars() {
+        awakenScrollBars()
+    }
 
     init {
         setTextIsSelectable(true)
@@ -543,6 +551,12 @@ class RuknNativeEditorView(
     private var currentHighlightColor: Int = Color.argb(115, 229, 190, 92)
     private var currentHighlightRanges: List<Int> = emptyList()
     private var scrollAnimator: ObjectAnimator? = null
+    private var isDisposed = false
+
+    private fun revealScrollBars() {
+        editView?.revealScrollBars()
+        readView?.revealScrollBars()
+    }
 
     init {
         fun dp(v: Int): Int = (v * density).toInt()
@@ -835,9 +849,10 @@ class RuknNativeEditorView(
     }
 
     private fun whenLayoutReady(action: () -> Unit) {
+        if (isDisposed) return
         if (textView.layout != null && textView.height > 0) {
             textView.post {
-                if (textView.layout != null && textView.height > 0) action()
+                if (!isDisposed && textView.layout != null && textView.height > 0) action()
             }
             return
         }
@@ -845,6 +860,12 @@ class RuknNativeEditorView(
         if (vto.isAlive) {
             vto.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
+                    if (isDisposed) {
+                        if (textView.viewTreeObserver.isAlive) {
+                            textView.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                        }
+                        return
+                    }
                     if (textView.layout != null && textView.height > 0) {
                         if (textView.viewTreeObserver.isAlive) {
                             textView.viewTreeObserver.removeOnGlobalLayoutListener(this)
@@ -856,51 +877,68 @@ class RuknNativeEditorView(
         }
     }
 
-    private fun animateScrollY(targetY: Int, maxY: Int) {
+    private fun animateScrollY(targetY: Int, maxY: Int, onFinish: (() -> Unit)? = null) {
+        if (isDisposed) return
         scrollAnimator?.cancel()
         val safeTarget = targetY.coerceIn(0, maxY)
         val startY = textView.scrollY
         if (kotlin.math.abs(safeTarget - startY) <= 4) {
             textView.scrollTo(textView.scrollX, safeTarget)
-            textView.awakenScrollBars()
+            onFinish?.invoke()
+            revealScrollBars()
             textView.postInvalidateOnAnimation()
             channel.invokeMethod("onScroll", mapOf("scrollY" to safeTarget, "maxScrollY" to maxY))
             return
         }
+        var wasCancelled = false
         scrollAnimator = ObjectAnimator.ofInt(textView, "scrollY", startY, safeTarget).apply {
             duration = 260L
             interpolator = DecelerateInterpolator()
             addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    wasCancelled = true
+                }
                 override fun onAnimationEnd(animation: android.animation.Animator) {
-                    textView.awakenScrollBars()
+                    if (wasCancelled || isDisposed) return
+                    onFinish?.invoke()
+                    revealScrollBars()
                     textView.postInvalidateOnAnimation()
                     channel.invokeMethod("onScroll", mapOf("scrollY" to textView.scrollY, "maxScrollY" to maxY))
                 }
             })
             start()
         }
-        textView.awakenScrollBars()
+        revealScrollBars()
     }
 
     private fun scrollToEdge(toTop: Boolean) {
+        if (isDisposed) return
+        textView.stopNestedScroll()
         whenLayoutReady {
             val maxY = computeMaxScrollY()
             val targetY = if (toTop) 0 else maxY
-            // في وضع التحرير وعند عدم وجود تحديد نصي: نقل المؤشر يمنع EditText من الرجوع لموضع المؤشر السابق
-            if (editView != null && editView.selectionStart == editView.selectionEnd) {
-                suppressCallbacks = true
-                try {
-                    val targetOffset = if (toTop) 0 else (editView.text?.length ?: 0)
-                    editView.setSelection(targetOffset)
-                    channel.invokeMethod(
-                        "onSelection",
-                        mapOf("base" to targetOffset, "extent" to targetOffset)
-                    )
-                } finally {
-                    suppressCallbacks = false
+            val syncCursorToEdge = {
+                // نقل المؤشر بعد انتهاء حركة التمرير يمنع EditText من القفز المفاجئ أو اقتطاع الهامش السفلي
+                if (!isDisposed && editView != null && editView.selectionStart == editView.selectionEnd) {
+                    suppressCallbacks = true
+                    try {
+                        val targetOffset = if (toTop) 0 else (editView.text?.length ?: 0)
+                        editView.setSelection(targetOffset)
+                        channel.invokeMethod(
+                            "onSelection",
+                            mapOf("base" to targetOffset, "extent" to targetOffset)
+                        )
+                    } finally {
+                        suppressCallbacks = false
+                    }
+                    textView.post {
+                        if (!isDisposed) {
+                            textView.scrollTo(textView.scrollX, targetY.coerceIn(0, computeMaxScrollY()))
+                        }
+                    }
                 }
             }
-            animateScrollY(targetY, maxY)
+            animateScrollY(targetY, maxY, syncCursorToEdge)
         }
     }
 
@@ -914,7 +952,7 @@ class RuknNativeEditorView(
             } else {
                 scrollAnimator?.cancel()
                 textView.scrollTo(textView.scrollX, targetY)
-                textView.awakenScrollBars()
+                revealScrollBars()
                 textView.postInvalidateOnAnimation()
                 channel.invokeMethod("onScroll", mapOf("scrollY" to targetY, "maxScrollY" to maxY))
             }
@@ -1005,6 +1043,7 @@ class RuknNativeEditorView(
     override fun getView(): View = textView
 
     override fun dispose() {
+        isDisposed = true
         scrollAnimator?.cancel()
         scrollAnimator = null
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager

@@ -1,6 +1,7 @@
 Rukn App v2.5.4+34 (Production Release)
-- Fix missing package:flutter/rendering.dart import for PlatformViewHitTestBehavior
-- Safe PlatformView tear-down + hideKeyboard on back navigation & checklist/read transitions
-- Live adjustable lineSpacing (1.00..1.80 step 0.05) across native Android editor & checklists
-- Unified theme accentInk across controls, selection handles, and home/menu icons (light & dark)
-- Streamlined About Rukn card in Settings
+- Smooth Top/Bottom Quick Jump across native Android Read/Edit & Checklists
+- Smooth RuknPageRoute & deferred PlatformView mount for stutter-free screen transitions
+- Calm, serene 'السماوي العربي' sky-blue theme (#2A628F / #A8D5F2) replacing Amber & Copper
+- BiDi selection fix (FIRST_STRONG_RTL + single-pass handle tinting) for smooth English & Arabic selection
+- Live adjustable lineSpacing starting at 0.80..1.80 (step 0.05) with adaptive includeFontPadding
+- Kotlin protected awakenScrollBars fix via revealScrollBars() on SelectionAwareEditText & SelectionAwareTextView
