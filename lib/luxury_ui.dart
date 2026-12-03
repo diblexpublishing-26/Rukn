@@ -310,8 +310,9 @@ class RuknPageRoute<T> extends PageRouteBuilder<T> {
 
   RuknPageRoute({required this.builder})
       : super(
-          transitionDuration: const Duration(milliseconds: 240),
-          reverseTransitionDuration: const Duration(milliseconds: 200),
+          opaque: true,
+          transitionDuration: const Duration(milliseconds: 220),
+          reverseTransitionDuration: const Duration(milliseconds: 190),
           pageBuilder: (context, animation, secondaryAnimation) =>
               builder(context),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {

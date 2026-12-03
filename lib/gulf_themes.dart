@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String kRuknAppVersion = '2.5.3';
+const String kRuknAppVersion = '2.5.4';
 
 class GulfThemeData {
   final int id;
@@ -324,20 +324,20 @@ class GulfThemes {
       textSubLight: Color(0xFF475569),
       borderLight: Color(0xFFC7D3E3),
     ),
-    // 13: عنبر ونحاس
+    // 13: السماوي العربي
     GulfThemeData(
       id: 13,
-      name: 'عنبر ونحاس',
-      subtitle: 'كهرمان دافئ مضاد للإجهاد وتوهّج الإضاءة الليلية',
-      primary: Color(0xFF93420F),
-      primaryDark: Color(0xFF5D2707),
-      accent: Color(0xFFF6D27B),
-      bgLight: Color(0xFFF2EBE4),
-      cardLight: Color(0xFFFCF8F4),
-      paperLight: Color(0xFFFFFDFB),
-      textMainLight: Color(0xFF26170E),
-      textSubLight: Color(0xFF694D3E),
-      borderLight: Color(0xFFDECFC2),
+      name: 'السماوي العربي',
+      subtitle: 'أزرق سماوي بهيج وصافٍ يريح النفس والعين',
+      primary: Color(0xFF026AA7),
+      primaryDark: Color(0xFF014573),
+      accent: Color(0xFF7DD3FC),
+      bgLight: Color(0xFFE3F2FA),
+      cardLight: Color(0xFFF4FAFE),
+      paperLight: Color(0xFFFAFDFE),
+      textMainLight: Color(0xFF0F2438),
+      textSubLight: Color(0xFF3B5A78),
+      borderLight: Color(0xFFBDDDF0),
     ),
     // 14: غصن الزيتون الملكي
     GulfThemeData(
@@ -624,7 +624,7 @@ class AppSettingsController extends ChangeNotifier {
       _fontFamily = 'Tajawal';
     }
     _baseFontSize = prefs.getDouble('rukn_base_font_size') ?? 18.0;
-    _lineHeight = (prefs.getDouble('rukn_line_height') ?? 1.45).clamp(1.0, 1.8);
+    _lineHeight = (prefs.getDouble('rukn_line_height') ?? 1.45).clamp(0.80, 1.80);
     _uiScale = (prefs.getDouble('rukn_ui_scale') ?? 1.0).clamp(0.85, 1.35);
 
     _userName = prefs.getString('rukn_user_name') ?? '';
@@ -696,7 +696,7 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   Future<void> setLineHeight(double value) async {
-    _lineHeight = value.clamp(1.0, 1.8);
+    _lineHeight = value.clamp(0.80, 1.80);
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('rukn_line_height', _lineHeight);

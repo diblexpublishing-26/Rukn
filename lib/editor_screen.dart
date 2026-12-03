@@ -58,6 +58,9 @@ class _EditorScreenState extends State<EditorScreen>
   bool _isToolbarExpanded = true;
   bool _wasCompactLandscapeEditing = false;
   bool _isClosing = false;
+  bool _nativeSurfaceReady = false;
+  bool _routeAnimAttached = false;
+  Timer? _surfaceReadyTimer;
   double _zoomFactor = 1.0;
 
   // البحث الذكي داخل المذكرة
@@ -117,9 +120,37 @@ class _EditorScreenState extends State<EditorScreen>
     _textController.addListener(_onTextChanged);
     _inNoteSearchCtrl.addListener(_onSearchQueryChanged);
 
+    _focusEditorOnNextCreate = widget.initialEditMode;
     _readScrollController.addListener(_onScrollUpdated);
     _editScrollController.addListener(_onScrollUpdated);
     _ttsBridge.invokeMethod('setKeepScreenOn', s.keepScreenOn).catchError((_) => null);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_routeAnimAttached) return;
+    _routeAnimAttached = true;
+    final anim = ModalRoute.of(context)?.animation;
+    if (anim == null || anim.status == AnimationStatus.completed) {
+      _nativeSurfaceReady = true;
+    } else {
+      void onStatus(AnimationStatus status) {
+        if (status == AnimationStatus.completed) {
+          anim.removeStatusListener(onStatus);
+          _surfaceReadyTimer?.cancel();
+          if (mounted && !_nativeSurfaceReady) {
+            setState(() => _nativeSurfaceReady = true);
+          }
+        }
+      }
+      anim.addStatusListener(onStatus);
+      _surfaceReadyTimer = Timer(const Duration(milliseconds: 240), () {
+        if (mounted && !_nativeSurfaceReady) {
+          setState(() => _nativeSurfaceReady = true);
+        }
+      });
+    }
   }
 
   @override
@@ -127,6 +158,7 @@ class _EditorScreenState extends State<EditorScreen>
     WidgetsBinding.instance.removeObserver(this);
     _autoSaveTimer?.cancel();
     _safetySaveTimer?.cancel();
+    _surfaceReadyTimer?.cancel();
     _ttsBridge.invokeMethod<String>('ttsStop').catchError((_) => null);
     if (_hasUnsavedChanges) {
       v.saveEmergencyDraft(widget.note.file.path, _textController.text);
@@ -410,10 +442,13 @@ class _EditorScreenState extends State<EditorScreen>
 
     setState(() {
       _isEditMode = !_isEditMode;
+      _showJumpButton = false;
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _focusEditorOnNextCreate = false;
+      if (_nativeSurfaceReady) {
+        _focusEditorOnNextCreate = false;
+      }
     });
   }
 
@@ -1118,18 +1153,20 @@ class _EditorScreenState extends State<EditorScreen>
                           : _noUiScale(_buildReaderView(effectiveFontSize)),
                     ),
 
-                  // الزر العائم الذكي في أسفل اليسار (أول المستند / آخر المستند) مصغر بدرجتين
+                  // الزر العائم الذكي في أسفل اليسار (أول المستند / آخر المستند)
                   if (_showJumpButton && !isCompactLandscapeEditing)
                     Positioned(
                       left: 14,
-                      bottom: 10,
-                      child: RuknSpringButton(
-                        onTap: _performQuickJump,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 5,
-                          ),
+                      bottom: 12,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: RuknSpringButton(
+                          onTap: _performQuickJump,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 7,
+                            ),
                           decoration: BoxDecoration(
                             color: s.primaryColor.withOpacity(0.92),
                             borderRadius: BorderRadius.circular(14),
@@ -1166,6 +1203,7 @@ class _EditorScreenState extends State<EditorScreen>
                               ),
                             ],
                           ),
+                        ),
                         ),
                       ),
                     ),
@@ -1380,7 +1418,14 @@ class _EditorScreenState extends State<EditorScreen>
                       _editChecklistAsText = false;
                       _isEditMode = false;
                       _focusEditorOnNextCreate = false;
+                      _showJumpButton = false;
+                      _jumpToTop = false;
                     });
+                    if (nextChecklist) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) _onScrollUpdated();
+                      });
+                    }
                     showRuknToast(
                       context,
                       s,
@@ -2111,6 +2156,9 @@ class _EditorScreenState extends State<EditorScreen>
     required double fontSize,
     required bool readOnly,
   }) {
+    if (!_nativeSurfaceReady) {
+      return ColoredBox(color: s.paperColor);
+    }
     return _RuknNativeAndroidEditor(
       key: readOnly ? _nativeReadKey : _nativeEditKey,
       controller: _textController,

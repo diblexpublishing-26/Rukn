@@ -495,10 +495,10 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                             ],
                           ),
                           Slider(
-                            value: s.lineHeight.clamp(1.0, 1.8),
-                            min: 1.00,
+                            value: s.lineHeight.clamp(0.80, 1.80),
+                            min: 0.80,
                             max: 1.80,
-                            divisions: 16,
+                            divisions: 20,
                             activeColor: s.accentInkColor,
                             inactiveColor: s.borderColor,
                             onChanged: (val) => s.setLineHeight((val * 20).round() / 20.0),
