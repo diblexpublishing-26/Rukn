@@ -191,13 +191,15 @@ class _EditorScreenState extends State<EditorScreen>
 
   void _onScrollUpdated() {
     final activeCtrl =
-        _isEditMode ? _editScrollController : _readScrollController;
+        (_isChecklistMode && !_editChecklistAsText)
+            ? _readScrollController
+            : (_isEditMode ? _editScrollController : _readScrollController);
     if (!activeCtrl.hasClients) return;
 
     final maxScroll = activeCtrl.position.maxScrollExtent;
     final offset = activeCtrl.offset;
 
-    final shouldShow = maxScroll > 260;
+    final shouldShow = maxScroll > 0;
     final shouldJumpTop = offset > (maxScroll * 0.45);
 
     if (shouldShow != _showJumpButton || shouldJumpTop != _jumpToTop) {
@@ -386,7 +388,7 @@ class _EditorScreenState extends State<EditorScreen>
   void _onNativeScroll(int scrollY, int maxScrollY) {
     _nativeScrollFraction =
         maxScrollY > 0 ? (scrollY / maxScrollY).clamp(0.0, 1.0) : 0.0;
-    final shouldShow = maxScrollY > 260;
+    final shouldShow = maxScrollY > 0;
     final shouldJumpTop = scrollY > (maxScrollY * 0.45);
     if (shouldShow != _showJumpButton || shouldJumpTop != _jumpToTop) {
       setState(() {
@@ -1135,8 +1137,9 @@ class _EditorScreenState extends State<EditorScreen>
                       child: RawScrollbar(
                         controller: _readScrollController,
                         thumbVisibility: true,
-                        interactive: false,
-                        thickness: 5,
+                        interactive: true,
+                        scrollbarOrientation: ScrollbarOrientation.left,
+                        thickness: 8,
                         radius: const Radius.circular(8),
                         thumbColor: s.accentColor.withOpacity(0.50),
                         child: Directionality(

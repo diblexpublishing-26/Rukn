@@ -34,6 +34,11 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
+import android.widget.OverScroller
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
@@ -552,6 +557,106 @@ class RuknNativeEditorView(
     private var currentHighlightRanges: List<Int> = emptyList()
     private var scrollAnimator: ObjectAnimator? = null
     private var isDisposed = false
+    private val container = FrameLayout(context)
+    private val scrollTrack = FrameLayout(context)
+    private val scrollThumb = View(context)
+    private val flingScroller = OverScroller(context)
+    private var velocityTracker: VelocityTracker? = null
+    private var touchStartY = 0f
+    private var touchStartTime = 0L
+    private var thumbTouchOffset = 0f
+    private val flingStep = object : Runnable {
+        override fun run() {
+            if (isDisposed || !flingScroller.computeScrollOffset()) return
+            textView.scrollTo(textView.scrollX, flingScroller.currY.coerceIn(0, computeMaxScrollY()))
+            textView.postOnAnimation(this)
+        }
+    }
+
+    private fun stopMotion() {
+        scrollAnimator?.cancel()
+        flingScroller.forceFinished(true)
+        textView.removeCallbacks(flingStep)
+    }
+
+    private fun updateScrollThumb() {
+        val height = scrollTrack.height
+        val max = computeMaxScrollY()
+        if (height <= 0) return
+        scrollTrack.visibility = if (max > 0) View.VISIBLE else View.INVISIBLE
+        if (max <= 0) return
+        val thumbHeight = (height.toFloat() * textView.height / (textView.height + max))
+            .toInt().coerceIn((48 * density).toInt().coerceAtMost(height), height)
+        val travel = height - thumbHeight
+        val y = (travel * textView.scrollY.coerceIn(0, max).toFloat() / max).toInt()
+        scrollThumb.layoutParams = FrameLayout.LayoutParams((6 * density).toInt().coerceAtLeast(1), thumbHeight, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = y }
+    }
+
+    private fun configureScrolling() {
+        container.addView(textView)
+        container.addView(scrollTrack, FrameLayout.LayoutParams((28 * density).toInt(), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.LEFT or Gravity.TOP))
+        scrollTrack.addView(scrollThumb)
+        scrollTrack.contentDescription = "شريط تمرير المستند"
+        scrollThumb.background = GradientDrawable().apply {
+            setColor(currentHandleColor)
+            cornerRadius = 8 * density
+        }
+        scrollTrack.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    stopMotion()
+                    thumbTouchOffset = if (event.y >= scrollThumb.top && event.y <= scrollThumb.bottom) event.y - scrollThumb.top else scrollThumb.height / 2f
+                    scrollTrack.parent?.requestDisallowInterceptTouchEvent(true)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val travel = scrollTrack.height - scrollThumb.height
+                    if (travel > 0) {
+                        val fraction = ((event.y - thumbTouchOffset) / travel).coerceIn(0f, 1f)
+                        textView.scrollTo(textView.scrollX, (fraction * computeMaxScrollY()).toInt())
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    scrollTrack.parent?.requestDisallowInterceptTouchEvent(false)
+                    true
+                }
+                else -> true
+            }
+        }
+        textView.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    stopMotion()
+                    velocityTracker?.recycle()
+                    velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
+                    touchStartY = event.y
+                    touchStartTime = event.eventTime
+                }
+                MotionEvent.ACTION_MOVE -> velocityTracker?.addMovement(event)
+                MotionEvent.ACTION_UP -> {
+                    velocityTracker?.let { tracker ->
+                        tracker.addMovement(event)
+                        tracker.computeCurrentVelocity(1000)
+                        val config = ViewConfiguration.get(context)
+                        val velocity = -tracker.yVelocity.toInt().coerceIn(-config.scaledMaximumFlingVelocity, config.scaledMaximumFlingVelocity)
+                        if (event.eventTime - touchStartTime < ViewConfiguration.getLongPressTimeout() &&
+                            kotlin.math.abs(event.y - touchStartY) > config.scaledTouchSlop &&
+                            kotlin.math.abs(velocity) >= config.scaledMinimumFlingVelocity && computeMaxScrollY() > 0) {
+                            flingScroller.fling(0, textView.scrollY, 0, velocity, 0, 0, 0, computeMaxScrollY())
+                            textView.postOnAnimation(flingStep)
+                        }
+                        tracker.recycle()
+                    }
+                    velocityTracker = null
+                }
+                MotionEvent.ACTION_CANCEL -> { velocityTracker?.recycle(); velocityTracker = null }
+            }
+            false
+        }
+        scrollTrack.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateScrollThumb() }
+        textView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateScrollThumb() }
+    }
 
     private fun revealScrollBars() {
         editView?.revealScrollBars()
@@ -574,7 +679,7 @@ class RuknNativeEditorView(
             View.TEXT_DIRECTION_FIRST_STRONG
         }
         textView.textAlignment = View.TEXT_ALIGNMENT_TEXT_START
-        textView.isVerticalScrollBarEnabled = true
+        textView.isVerticalScrollBarEnabled = false
         textView.isHorizontalScrollBarEnabled = false
         textView.setPadding(dp(20), dp(10), dp(18), dp(76))
 
@@ -594,6 +699,7 @@ class RuknNativeEditorView(
             editView.customInsertionActionModeCallback = cleanMenuCallback
         }
 
+        configureScrolling()
         applyStyle(initialParams)
         val initialText = (initialParams?.get("text") as? String) ?: ""
         val initBase = ((initialParams?.get("base") as? Number)?.toInt() ?: initialText.length)
@@ -624,6 +730,12 @@ class RuknNativeEditorView(
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
+                textView.post {
+                    if (!isDisposed) {
+                        updateScrollThumb()
+                        channel.invokeMethod("onScroll", mapOf("scrollY" to textView.scrollY, "maxScrollY" to computeMaxScrollY()))
+                    }
+                }
                 if (suppressCallbacks) return
                 channel.invokeMethod(
                     "onChanged",
@@ -651,6 +763,7 @@ class RuknNativeEditorView(
         readView?.selectionChangedCallback = onSel
 
         val onScr: (Int, Int) -> Unit = { vert, maxY ->
+            updateScrollThumb()
             channel.invokeMethod("onScroll", mapOf("scrollY" to vert, "maxScrollY" to maxY))
         }
         editView?.scrollChangedCallback = onScr
@@ -879,7 +992,7 @@ class RuknNativeEditorView(
 
     private fun animateScrollY(targetY: Int, maxY: Int, onFinish: (() -> Unit)? = null) {
         if (isDisposed) return
-        scrollAnimator?.cancel()
+        stopMotion()
         val safeTarget = targetY.coerceIn(0, maxY)
         val startY = textView.scrollY
         if (kotlin.math.abs(safeTarget - startY) <= 4) {
@@ -950,7 +1063,7 @@ class RuknNativeEditorView(
             if (animate) {
                 animateScrollY(targetY, maxY)
             } else {
-                scrollAnimator?.cancel()
+                stopMotion()
                 textView.scrollTo(textView.scrollX, targetY)
                 revealScrollBars()
                 textView.postInvalidateOnAnimation()
@@ -990,6 +1103,8 @@ class RuknNativeEditorView(
             handlesTintedForCurrentColor = false
         }
         applyHandleAndCursorTint(handleColor)
+        (scrollThumb.background as? GradientDrawable)?.setColor(handleColor)
+        textView.post { updateScrollThumb() }
         textView.post { applyHandleAndCursorTint(handleColor) }
 
         val hlColor = (params["highlightColor"] as? Number)?.toInt()
@@ -1040,11 +1155,13 @@ class RuknNativeEditorView(
         textView.setLineSpacing(0f, lineSpacing)
     }
 
-    override fun getView(): View = textView
+    override fun getView(): View = container
 
     override fun dispose() {
         isDisposed = true
-        scrollAnimator?.cancel()
+        stopMotion()
+        velocityTracker?.recycle()
+        velocityTracker = null
         scrollAnimator = null
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         imm?.hideSoftInputFromWindow(textView.windowToken, 0)
