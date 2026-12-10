@@ -321,8 +321,8 @@ class MainActivity: FlutterActivity() {
                     val text = try {
                         contentResolver.openInputStream(docUri)?.use { inp ->
                             inp.readBytes().toString(Charsets.UTF_8)
-                        } ?: ""
-                    } catch (_: Exception) { "" }
+                        } ?: continue
+                    } catch (_: Exception) { continue }
                     val title = name.substring(0, name.length - 4)
                     val modifiedMs = try { cursor.getLong(modCol) } catch (_: Exception) { System.currentTimeMillis() }
                     out.add(
@@ -362,9 +362,9 @@ class MainActivity: FlutterActivity() {
             val createdUri = DocumentsContract.createDocument(contentResolver, parentDocUri, "text/plain", fileName)
                 ?: return null
             if (text.isNotEmpty()) {
-                contentResolver.openOutputStream(createdUri, "wt")?.use {
-                    it.write(text.toByteArray(Charsets.UTF_8))
-                }
+                val output = contentResolver.openOutputStream(createdUri, "wt")
+                    ?: throw IllegalStateException("Document provider did not open the created file")
+                output.use { it.write(text.toByteArray(Charsets.UTF_8)) }
             }
             mapOf("docUri" to createdUri.toString())
         } catch (_: Exception) {
@@ -676,6 +676,8 @@ class RuknNativeEditorView(
         )
         textView.background = null
         // دعم محاذاة واتجاه ثنائي اللغة (العربية من اليمين والإنجليزية من اليسار) حتى لا يتعارض سحب مقابض التحديد الإنجليزية
+        // Keep the Android view itself RTL without changing the paragraph heuristic or the text.
+        textView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         textView.gravity = Gravity.TOP or Gravity.START
         textView.textDirection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             View.TEXT_DIRECTION_FIRST_STRONG_RTL

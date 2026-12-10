@@ -35,13 +35,13 @@ class GulfThemeData {
 
   // ألوان الوضع الليلي: لمسة لونية هادئة 6-7% من هوية كل ثيم فوق الفحمي العميق لحفظ الهوية وراحة العين
   Color bg(bool isDark) => isDark
-      ? Color.lerp(const Color(0xFF13161B), primary, 0.06)!
+      ? Color.lerp(const Color(0xFF13161B), primary, 0.08)!
       : bgLight;
   Color card(bool isDark) => isDark
-      ? Color.lerp(const Color(0xFF1B1F27), primary, 0.07)!
+      ? Color.lerp(const Color(0xFF1B1F27), primary, 0.09)!
       : cardLight;
   Color paper(bool isDark) => isDark
-      ? Color.lerp(const Color(0xFF171B22), primary, 0.06)!
+      ? Color.lerp(const Color(0xFF171B22), primary, 0.08)!
       : paperLight;
   Color textMain(bool isDark) => isDark ? const Color(0xFFE2DDD2) : textMainLight;
   Color textSub(bool isDark) => isDark ? const Color(0xFFACA699) : textSubLight;
@@ -62,7 +62,7 @@ class GulfThemeData {
   }
 
   // لون التمييز المقروء للنصوص والأيقونات على الخلفيات الفاتحة والداكنة
-  Color accentInk(bool isDark, {double minRatio = 3.5}) {
+  Color accentInk(bool isDark, {double minRatio = 4.5}) {
     if (isDark) return _liftOnDark(accent, 6.2, maxSat: 0.72);
     final backL = bgLight.computeLuminance();
     double ratio(Color c) {
@@ -139,7 +139,7 @@ class GulfThemes {
       accent: Color(0xFFD4AF37),
       bgLight: Color(0xFFEDEBE2),
       cardLight: Color(0xFFF8F6EE),
-      paperLight: Color(0xFFFAF9F3),
+      paperLight: Color(0xFFF9F8F2),
       textMainLight: Color(0xFF19261E),
       textSubLight: Color(0xFF47574C),
       borderLight: Color(0xFFD4CFC0),
@@ -153,8 +153,8 @@ class GulfThemes {
       primaryDark: Color(0xFF4A081A),
       accent: Color(0xFFD4AF37),
       bgLight: Color(0xFFEFE7E8),
-      cardLight: Color(0xFFFAF6F6),
-      paperLight: Color(0xFFFCF9F9),
+      cardLight: Color(0xFFFAF5F5),
+      paperLight: Color(0xFFFBF8F8),
       textMainLight: Color(0xFF2A161C),
       textSubLight: Color(0xFF5E434B),
       borderLight: Color(0xFFDBCACE),
@@ -163,13 +163,13 @@ class GulfThemes {
     GulfThemeData(
       id: 2,
       name: 'الإماراتي الفاخر',
-      subtitle: 'تيتانيوم كربوني رصين مع الفضة اللؤلؤية',
-      primary: Color(0xFF2D333E),
-      primaryDark: Color(0xFF13161C),
-      accent: Color(0xFFC9D1DC),
+      subtitle: 'أخضر إماراتي عميق مع لؤلؤ وحياد دافئ',
+      primary: Color(0xFF175442),
+      primaryDark: Color(0xFF0D3026),
+      accent: Color(0xFFD5D8D1),
       bgLight: Color(0xFFE7E9EE),
-      cardLight: Color(0xFFF7F8FA),
-      paperLight: Color(0xFFFAFBFD),
+      cardLight: Color(0xFFF6F7FA),
+      paperLight: Color(0xFFF9FAFC),
       textMainLight: Color(0xFF1A1D24),
       textSubLight: Color(0xFF4C535F),
       borderLight: Color(0xFFCFD4DC),
@@ -183,8 +183,8 @@ class GulfThemes {
       primaryDark: Color(0xFF102D4A),
       accent: Color(0xFFCCD6E2),
       bgLight: Color(0xFFE7ECF2),
-      cardLight: Color(0xFFF6F9FC),
-      paperLight: Color(0xFFFAFBFD),
+      cardLight: Color(0xFFF5F8FC),
+      paperLight: Color(0xFFF9FAFC),
       textMainLight: Color(0xFF172636),
       textSubLight: Color(0xFF42586E),
       borderLight: Color(0xFFC9D6E4),
@@ -199,7 +199,7 @@ class GulfThemes {
       accent: Color(0xFFCFD4DC),
       bgLight: Color(0xFFF0EDEB),
       cardLight: Color(0xFFFAF8F7),
-      paperLight: Color(0xFFFDFCFB),
+      paperLight: Color(0xFFFCFBFA),
       textMainLight: Color(0xFF281415),
       textSubLight: Color(0xFF5E4648),
       borderLight: Color(0xFFDDD3D1),
@@ -213,8 +213,8 @@ class GulfThemes {
       primaryDark: Color(0xFF551321),
       accent: Color(0xFFDFC798),
       bgLight: Color(0xFFEFE8E6),
-      cardLight: Color(0xFFFAF6F5),
-      paperLight: Color(0xFFFDFBFA),
+      cardLight: Color(0xFFFAF5F4),
+      paperLight: Color(0xFFFCFAF9),
       textMainLight: Color(0xFF2B1419),
       textSubLight: Color(0xFF63444B),
       borderLight: Color(0xFFDECED0),
@@ -228,8 +228,8 @@ class GulfThemes {
       primaryDark: Color(0xFF3A281F),
       accent: Color(0xFFD6AE52),
       bgLight: Color(0xFFEFE6D6),
-      cardLight: Color(0xFFFAF5EA),
-      paperLight: Color(0xFFFCF9F2),
+      cardLight: Color(0xFFFAF4E9),
+      paperLight: Color(0xFFFBF8F0),
       textMainLight: Color(0xFF291C13),
       textSubLight: Color(0xFF614C3C),
       borderLight: Color(0xFFDACAAD),
@@ -243,8 +243,8 @@ class GulfThemes {
       primaryDark: Color(0xFF0A162B),
       accent: Color(0xFFE5BE5C),
       bgLight: Color(0xFFE7ECF3),
-      cardLight: Color(0xFFF6F8FB),
-      paperLight: Color(0xFFFAFBFE),
+      cardLight: Color(0xFFF5F8FB),
+      paperLight: Color(0xFFF9FAFD),
       textMainLight: Color(0xFF141F33),
       textSubLight: Color(0xFF455269),
       borderLight: Color(0xFFCCD5E3),
@@ -259,7 +259,7 @@ class GulfThemes {
       accent: Color(0xFFD6D0E8),
       bgLight: Color(0xFFEEEBF4),
       cardLight: Color(0xFFF9F7FC),
-      paperLight: Color(0xFFFCFBFD),
+      paperLight: Color(0xFFFBFAFC),
       textMainLight: Color(0xFF211B33),
       textSubLight: Color(0xFF534B69),
       borderLight: Color(0xFFD7D1E6),
@@ -273,8 +273,8 @@ class GulfThemes {
       primaryDark: Color(0xFF0A4042),
       accent: Color(0xFFDFCFAF),
       bgLight: Color(0xFFE6F0EF),
-      cardLight: Color(0xFFF5FAFA),
-      paperLight: Color(0xFFFAFDFD),
+      cardLight: Color(0xFFF4FAFA),
+      paperLight: Color(0xFFF9FCFC),
       textMainLight: Color(0xFF102B2B),
       textSubLight: Color(0xFF3F5C5B),
       borderLight: Color(0xFFC7DDDB),
@@ -289,7 +289,7 @@ class GulfThemes {
       accent: Color(0xFFE2C8D6),
       bgLight: Color(0xFFF1EAEF),
       cardLight: Color(0xFFFAF6F9),
-      paperLight: Color(0xFFFDFBFC),
+      paperLight: Color(0xFFFCFAFB),
       textMainLight: Color(0xFF2C1626),
       textSubLight: Color(0xFF614559),
       borderLight: Color(0xFFDFCDD8),
@@ -303,8 +303,8 @@ class GulfThemes {
       primaryDark: Color(0xFF3B110F),
       accent: Color(0xFFD6CFC9),
       bgLight: Color(0xFFF1ECE7),
-      cardLight: Color(0xFFFAF8F5),
-      paperLight: Color(0xFFFDFCFB),
+      cardLight: Color(0xFFFAF8F4),
+      paperLight: Color(0xFFFCFBFA),
       textMainLight: Color(0xFF241514),
       textSubLight: Color(0xFF5B4B47),
       borderLight: Color(0xFFDDD4CD),
@@ -318,8 +318,8 @@ class GulfThemes {
       primaryDark: Color(0xFF0C2544),
       accent: Color(0xFFE5A836),
       bgLight: Color(0xFFE4EAF2),
-      cardLight: Color(0xFFFFFFFF),
-      paperLight: Color(0xFFFFFFFF),
+      cardLight: Color(0xFFFEFEFE),
+      paperLight: Color(0xFFFDFEFE),
       textMainLight: Color(0xFF111827),
       textSubLight: Color(0xFF475569),
       borderLight: Color(0xFFC7D3E3),
@@ -333,8 +333,8 @@ class GulfThemes {
       primaryDark: Color(0xFF183D5D),
       accent: Color(0xFFA8D5F2),
       bgLight: Color(0xFFE7F0F6),
-      cardLight: Color(0xFFF5F9FC),
-      paperLight: Color(0xFFFAFCFE),
+      cardLight: Color(0xFFF4F9FC),
+      paperLight: Color(0xFFF9FBFE),
       textMainLight: Color(0xFF152536),
       textSubLight: Color(0xFF47627D),
       borderLight: Color(0xFFC8DBE9),
@@ -348,8 +348,8 @@ class GulfThemes {
       primaryDark: Color(0xFF22301E),
       accent: Color(0xFFE0BC68),
       bgLight: Color(0xFFE8EBE3),
-      cardLight: Color(0xFFF7F9F4),
-      paperLight: Color(0xFFFBFCF9),
+      cardLight: Color(0xFFF6F8F3),
+      paperLight: Color(0xFFFAFBF8),
       textMainLight: Color(0xFF1A2417),
       textSubLight: Color(0xFF4E5D49),
       borderLight: Color(0xFFCBD4C4),

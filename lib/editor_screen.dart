@@ -79,6 +79,7 @@ class _EditorScreenState extends State<EditorScreen>
   Timer? _autoSaveTimer;
   Timer? _safetySaveTimer;
   bool _hasUnsavedChanges = false;
+  Future<void>? _eraseSafetyBackup;
   late String _lastRecordedText;
   late final ValueNotifier<DocumentStats> _statsNotifier;
   final ValueNotifier<bool> _isSavingNotifier = ValueNotifier<bool>(false);
@@ -238,6 +239,11 @@ class _EditorScreenState extends State<EditorScreen>
         current = nextText;
       }
     }
+    if (_lastRecordedText.isNotEmpty && current.isEmpty) {
+      final beforeErase = _lastRecordedText;
+      // Capture the previous text before allowing an empty snapshot to be saved.
+      _eraseSafetyBackup = v.saveBeforeFullErase(widget.note, beforeErase);
+    }
     _lastRecordedText = current;
 
     if (_undoStack.isEmpty || _undoStack.last != current) {
@@ -266,13 +272,28 @@ class _EditorScreenState extends State<EditorScreen>
     _autoSaveTimer?.cancel();
     _isSavingNotifier.value = true;
     final snapshot = _textController.text;
-    await v.saveNoteContent(widget.note, snapshot);
-    if (_textController.text == snapshot) {
-      _hasUnsavedChanges = false;
-    }
-    _isSavingNotifier.value = false;
-    if (mounted && v.takeExternalWriteFailure(widget.note)) {
-      _showExternalReadOnlyDialog();
+    try {
+      final backup = _eraseSafetyBackup;
+      if (backup != null) {
+        await backup;
+        if (identical(_eraseSafetyBackup, backup)) _eraseSafetyBackup = null;
+      }
+      await v.saveNoteContent(widget.note, snapshot);
+      if (v.isExternalReadOnly(widget.note)) {
+        if (mounted && v.takeExternalWriteFailure(widget.note)) {
+          _showExternalReadOnlyDialog();
+        }
+        return;
+      }
+      if (mounted && _textController.text == snapshot) {
+        _hasUnsavedChanges = false;
+      }
+    } catch (_) {
+      if (mounted) {
+        showRuknToast(context, s, 'تعذر الحفظ. احتفظ بالنص وتحقق من مساحة التخزين وأذونات الكتابة.', isError: true);
+      }
+    } finally {
+      if (mounted) _isSavingNotifier.value = false;
     }
   }
 
@@ -425,6 +446,10 @@ class _EditorScreenState extends State<EditorScreen>
     _activeNativeEditor?.hideKeyboard();
     SystemChannels.textInput.invokeMethod('TextInput.hide').catchError((_) => null);
     await _flushSaveNow();
+    if (_hasUnsavedChanges) {
+      if (mounted) setState(() => _isClosing = false);
+      return;
+    }
     await Future.delayed(const Duration(milliseconds: 35));
     if (mounted) Navigator.of(context).pop();
   }
@@ -1134,14 +1159,9 @@ class _EditorScreenState extends State<EditorScreen>
                   else if (_isChecklistMode && !_editChecklistAsText)
                     Directionality(
                       textDirection: TextDirection.ltr,
-                      child: RawScrollbar(
+                      child: _CompactChecklistScrollbar(
                         controller: _readScrollController,
-                        thumbVisibility: true,
-                        interactive: true,
-                        scrollbarOrientation: ScrollbarOrientation.left,
-                        thickness: 8,
-                        radius: const Radius.circular(8),
-                        thumbColor: s.accentColor.withOpacity(0.50),
+                        thumbColor: s.accentInkColor.withOpacity(0.65),
                         child: Directionality(
                           textDirection: TextDirection.rtl,
                           child: _noUiScale(_buildChecklistView(effectiveFontSize)),
@@ -1151,9 +1171,14 @@ class _EditorScreenState extends State<EditorScreen>
                   else
                     Directionality(
                       textDirection: TextDirection.rtl,
-                      child: _isEditMode
-                          ? _noUiScale(_buildEditorView(effectiveFontSize, compactLandscape: isCompactLandscape))
-                          : _noUiScale(_buildReaderView(effectiveFontSize)),
+                      child: IndexedStack(
+                        index: _isEditMode ? 1 : 0,
+                        sizing: StackFit.expand,
+                        children: [
+                          _noUiScale(_buildReaderView(effectiveFontSize)),
+                          _noUiScale(_buildEditorView(effectiveFontSize, compactLandscape: isCompactLandscape)),
+                        ],
+                      ),
                     ),
 
                   // الزر العائم الذكي في أسفل اليسار (أول المستند / آخر المستند)
@@ -2166,7 +2191,8 @@ class _EditorScreenState extends State<EditorScreen>
       key: readOnly ? _nativeReadKey : _nativeEditKey,
       controller: _textController,
       readOnly: readOnly,
-      autoFocus: !readOnly && _focusEditorOnNextCreate,
+      active: readOnly ? !_isEditMode : _isEditMode,
+      autoFocus: !readOnly && _isEditMode && _focusEditorOnNextCreate,
       fontFamily: s.fontFamily,
       fontSize: fontSize,
       lineHeight: s.lineHeight,
@@ -2275,6 +2301,7 @@ class _EditorScreenState extends State<EditorScreen>
 class _RuknNativeAndroidEditor extends StatefulWidget {
   final RuknRtlTextController controller;
   final bool readOnly;
+  final bool active;
   final bool autoFocus;
   final String fontFamily;
   final double fontSize;
@@ -2293,6 +2320,7 @@ class _RuknNativeAndroidEditor extends StatefulWidget {
     super.key,
     required this.controller,
     required this.readOnly,
+    required this.active,
     required this.autoFocus,
     required this.fontFamily,
     required this.fontSize,
@@ -2340,6 +2368,13 @@ class _RuknNativeAndroidEditorState extends State<_RuknNativeAndroidEditor> {
   @override
   void didUpdateWidget(covariant _RuknNativeAndroidEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!oldWidget.active && widget.active) {
+      _lastSentBase = -1;
+      _lastSentExtent = -1;
+      _onControllerChanged();
+      _channel?.invokeMethod('scrollToFraction', {'fraction': widget.initialScrollFraction}).catchError((_) => null);
+      if (widget.autoFocus) requestFocus();
+    }
     if (oldWidget.fontFamily != widget.fontFamily ||
         oldWidget.fontSize != widget.fontSize ||
         oldWidget.lineHeight != widget.lineHeight ||
@@ -2394,7 +2429,7 @@ class _RuknNativeAndroidEditorState extends State<_RuknNativeAndroidEditor> {
       };
 
   void _onControllerChanged() {
-    if (_syncingFromNative || _channel == null) return;
+    if (_syncingFromNative || _channel == null || !widget.active) return;
     final val = widget.controller.value;
     final text = val.text;
     final base = val.selection.isValid ? val.selection.baseOffset : text.length;
@@ -2418,8 +2453,13 @@ class _RuknNativeAndroidEditorState extends State<_RuknNativeAndroidEditor> {
   void _onPlatformViewCreated(int id) {
     final ch = MethodChannel('com.rukn.app/native_editor_$id');
     _channel = ch;
+    if (widget.active) {
+      _lastSentBase = -1;
+      _onControllerChanged();
+      if (widget.autoFocus) requestFocus();
+    }
     ch.setMethodCallHandler((call) async {
-      if (!mounted) return;
+      if (!mounted || !widget.active) return;
       if (call.method == 'onChanged') {
         final args = Map<String, dynamic>.from(call.arguments as Map);
         final text = (args['text'] as String?) ?? '';
@@ -2501,4 +2541,54 @@ class _RuknNativeAndroidEditorState extends State<_RuknNativeAndroidEditor> {
       },
     );
   }
+}
+
+/// Compact visual thumb with a wider touch target on the left of checklists.
+class _CompactChecklistScrollbar extends StatefulWidget {
+  final ScrollController controller;
+  final Color thumbColor;
+  final Widget child;
+  const _CompactChecklistScrollbar({required this.controller, required this.thumbColor, required this.child});
+  @override
+  State<_CompactChecklistScrollbar> createState() => _CompactChecklistScrollbarState();
+}
+class _CompactChecklistScrollbarState extends State<_CompactChecklistScrollbar> {
+  double _grab = 0;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) {
+    final height = bounds.maxHeight;
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) { if (mounted) setState(() {}); return false; },
+      child: Stack(children: [
+        Positioned.fill(child: widget.child),
+        AnimatedBuilder(animation: widget.controller, builder: (context, _) {
+          if (!widget.controller.hasClients || !height.isFinite || height <= 0) return const SizedBox.shrink();
+          final position = widget.controller.position;
+          final max = position.maxScrollExtent;
+          if (max <= 0) return const SizedBox.shrink();
+          final minLength = 48.0.clamp(0.0, height);
+          final maxLength = 96.0.clamp(minLength, height);
+          final thumb = (height * position.viewportDimension / (position.viewportDimension + max)).clamp(minLength, maxLength);
+          final travel = height - thumb;
+          final top = travel * (position.pixels / max).clamp(0.0, 1.0);
+          void move(double y) {
+            if (travel <= 0) return;
+            widget.controller.jumpTo(((y - _grab) / travel).clamp(0.0, 1.0) * max);
+          }
+          return Positioned(left: 0, top: 0, bottom: 0, width: 28,
+            child: Listener(
+              onPointerDown: (_) => widget.controller.jumpTo(position.pixels.clamp(0.0, max)),
+              child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragDown: (d) {
+                _grab = d.localPosition.dy >= top && d.localPosition.dy <= top + thumb
+                    ? d.localPosition.dy - top : thumb / 2;
+              },
+              onVerticalDragUpdate: (d) => move(d.localPosition.dy),
+              child: Stack(children: [Positioned(left: 10, top: top, height: thumb, width: 7,
+                child: DecoratedBox(decoration: BoxDecoration(color: widget.thumbColor, borderRadius: BorderRadius.circular(8))))]),
+            )));
+        }),
+      ]));
+  });
 }

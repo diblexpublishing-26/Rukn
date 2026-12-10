@@ -367,7 +367,7 @@ class StorageVaultController extends ChangeNotifier {
         finalTitle = '$baseTitle ($counter)';
       }
       try {
-        await _nativeChannel.invokeMethod<Map<dynamic, dynamic>>(
+        final created = await _nativeChannel.invokeMethod<Map<dynamic, dynamic>>(
           'createTreeTextFile',
           {
             'treeUri': _customFolderPath,
@@ -375,7 +375,12 @@ class StorageVaultController extends ChangeNotifier {
             'content': initialContent,
           },
         );
-      } catch (_) {}
+        if (created == null || (created['docUri']?.toString().isEmpty ?? true)) {
+          return null;
+        }
+      } catch (_) {
+        return null;
+      }
     } else {
       while (await File(p.join(_notesDir.path, '$finalTitle.txt')).exists()) {
         counter++;
@@ -409,7 +414,7 @@ class StorageVaultController extends ChangeNotifier {
     try {
       return _notes.firstWhere((n) => n.title == finalTitle);
     } catch (_) {
-      return _notes.isNotEmpty ? _notes.first : null;
+      return null;
     }
   }
 
@@ -518,38 +523,64 @@ class StorageVaultController extends ChangeNotifier {
   static const String _emergencyDraftPathKey = 'rukn_emergency_draft_path';
   static const String _emergencyDraftBodyKey = 'rukn_emergency_draft_body';
 
-  Future<void> saveEmergencyDraft(String filePath, String content) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_emergencyDraftPathKey, filePath);
-      await prefs.setString(_emergencyDraftBodyKey, content);
-    } catch (_) {}
+  // Serialize draft operations so an older save cannot erase a newer draft.
+  Future<void> _draftQueue = Future<void>.value();
+  Future<void> _queueDraft(Future<void> Function() work) {
+    final next = _draftQueue.then((_) => work());
+    _draftQueue = next.catchError((_) {});
+    return next;
   }
 
-  Future<void> clearEmergencyDraft(String filePath) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getString(_emergencyDraftPathKey) == filePath) {
-        await prefs.remove(_emergencyDraftPathKey);
-        await prefs.remove(_emergencyDraftBodyKey);
-      }
-    } catch (_) {}
-  }
+  Future<void> saveEmergencyDraft(String filePath, String content) => _queueDraft(() async {
+    final prefs = await SharedPreferences.getInstance();
+    // One preference value avoids a mismatched path/body pair on interruption.
+    await prefs.setString('rukn_emergency_draft_v2', jsonEncode({'path': filePath, 'body': content}));
+  });
+
+  Future<void> clearEmergencyDraft(String filePath, {String? savedContent}) => _queueDraft(() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('rukn_emergency_draft_v2');
+    if (raw != null) {
+      try {
+        final draft = jsonDecode(raw) as Map<String, dynamic>;
+        if (draft['path'] == filePath && savedContent != null && draft['body'] == savedContent) {
+          await prefs.remove('rukn_emergency_draft_v2');
+        }
+      } catch (_) { /* preserve unrecognized recovery data */ }
+    }
+    if (prefs.getString(_emergencyDraftPathKey) == filePath &&
+        savedContent != null && prefs.getString(_emergencyDraftBodyKey) == savedContent) {
+      await prefs.remove(_emergencyDraftPathKey);
+      await prefs.remove(_emergencyDraftBodyKey);
+    }
+  });
 
   Future<void> _recoverEmergencyDraftIfAny() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('rukn_emergency_draft_v2');
+    String? path; String? body;
+    if (raw != null) {
+      try { final d = jsonDecode(raw) as Map<String, dynamic>; path = d['path'] as String?; body = d['body'] as String?; } catch (_) { return; }
+    } else {
+      path = prefs.getString(_emergencyDraftPathKey);
+      body = prefs.getString(_emergencyDraftBodyKey);
+    }
+    if (path == null || body == null) return;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final draftPath = prefs.getString(_emergencyDraftPathKey);
-      final draftBody = prefs.getString(_emergencyDraftBodyKey);
-      if (draftPath != null && draftBody != null) {
-        final target = File(draftPath);
-        if (await target.exists()) {
-          await _writeAtomicTextFile(target, draftBody);
-        }
-        await prefs.remove(_emergencyDraftPathKey);
-        await prefs.remove(_emergencyDraftBodyKey);
+      final target = File(path);
+      // Never overwrite an existing file with an unverified emergency draft.
+      if (await target.exists() && await target.readAsString(encoding: utf8) == body) {
+        await clearEmergencyDraft(path, savedContent: body);
+        return;
       }
-    } catch (_) {}
+      // Preserve conflicts in the safe vault; do not create ordinary notes.
+      if (!await _safeVaultDir.exists()) await _safeVaultDir.create(recursive: true);
+      final title = _sanitizeTitle(p.basenameWithoutExtension(path));
+      var file = File(p.join(_safeVaultDir.path, '${title}__نسخة_آمنة_استرداد_${DateTime.now().microsecondsSinceEpoch}.txt'));
+      await file.writeAsString(body, encoding: utf8, flush: true);
+      if (await file.readAsString(encoding: utf8) != body) return;
+      await clearEmergencyDraft(path, savedContent: body);
+    } catch (_) { /* keep the draft if preservation fails */ }
   }
 
   Future<void> _writeAtomicTextFile(File target, String content) async {
@@ -586,17 +617,20 @@ class StorageVaultController extends ChangeNotifier {
         _internalPending[path] = null;
         final treeDocUri = _treeDocUris[path];
         if (treeDocUri != null) {
-          await _nativeChannel.invokeMethod<String>(
+          final result = await _nativeChannel.invokeMethod<String>(
             'writeTreeTextFile',
             {'docUri': treeDocUri, 'content': contentToWrite},
           );
+          if (result != 'ok') {
+            throw FileSystemException('تعذر حفظ الملف المرتبط؛ احتفظ بالمسودة وأعد المحاولة', path);
+          }
           try {
             await _writeAtomicTextFile(note.file, contentToWrite);
           } catch (_) {}
         } else {
           await _writeAtomicTextFile(note.file, contentToWrite);
         }
-        await clearEmergencyDraft(path);
+        await clearEmergencyDraft(path, savedContent: contentToWrite);
         final idx = _notes.indexWhere((n) => n.title == note.title);
         if (idx != -1) {
           _notes[idx] = _notes[idx].copyWith(
@@ -620,7 +654,9 @@ class StorageVaultController extends ChangeNotifier {
   Future<void> saveNoteContent(RuknNoteFile note, String newContent) async {
     if (_externalUris.containsKey(note.file.path)) {
       await _saveExternal(note, newContent);
-      await clearEmergencyDraft(note.file.path);
+      if (!isExternalReadOnly(note)) {
+        await clearEmergencyDraft(note.file.path, savedContent: newContent);
+      }
       return;
     }
     await _saveInternalSerialized(note, newContent);
@@ -853,6 +889,15 @@ class StorageVaultController extends ChangeNotifier {
     );
   }
 
+  /// One replaceable automatic snapshot, distinct from unlimited manual backups.
+  Future<void> saveBeforeFullErase(RuknNoteFile note, String content) async {
+    if (content.isEmpty) return;
+    if (!await _safeVaultDir.exists()) await _safeVaultDir.create(recursive: true);
+    final name = '${_sanitizeTitle(note.title)}__نسخة_آمنة_قبل_المسح.txt';
+    final target = File(p.join(_safeVaultDir.path, name));
+    await _writeAtomicTextFile(target, content);
+  }
+
   Future<SafeBackupEntry?> createSafeBackup(
     RuknNoteFile note, {
     String? overrideContent,
@@ -862,8 +907,13 @@ class StorageVaultController extends ChangeNotifier {
     }
     final stamp =
         DateFormat('yyyy-MM-dd_HH-mm-ss', 'en').format(DateTime.now());
-    final fileName = '${note.title}__نسخة_آمنة_$stamp.txt';
-    final backupFile = File(p.join(_safeVaultDir.path, fileName));
+    var fileName = '${note.title}__نسخة_آمنة_$stamp.txt';
+    var backupFile = File(p.join(_safeVaultDir.path, fileName));
+    var suffix = 1;
+    while (await backupFile.exists()) {
+      fileName = '${note.title}__نسخة_آمنة_${stamp}_${suffix++}.txt';
+      backupFile = File(p.join(_safeVaultDir.path, fileName));
+    }
     final textToSave = overrideContent ?? note.content;
     await backupFile.writeAsString(textToSave, encoding: utf8, flush: true);
     final stat = await backupFile.stat();
@@ -1009,7 +1059,10 @@ class StorageVaultController extends ChangeNotifier {
       );
     }
 
-    return savedLocation ?? zipFileName;
+    if (saveToDevice && savedLocation == null) {
+      throw StateError('تعذّر حفظ ملف النسخة الاحتياطية على الجهاز.');
+    }
+    return savedLocation ?? (shareExternally ? 'تم فتح المشاركة؛ تحقق من إتمامها' : null);
   }
 }
 

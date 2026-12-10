@@ -7,12 +7,14 @@ class RuknSettingsScreen extends StatefulWidget {
   final AppSettingsController settings;
   final StorageVaultController? vault;
   final VoidCallback? onOpenToolbarCustomizer;
+  final VoidCallback? onOpenBackup;
 
   const RuknSettingsScreen({
     super.key,
     required this.settings,
     this.vault,
     this.onOpenToolbarCustomizer,
+    this.onOpenBackup,
   });
 
   @override
@@ -304,6 +306,15 @@ class _RuknSettingsScreenState extends State<RuknSettingsScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                     children: [
+                      if (widget.onOpenBackup != null) ...[
+                        ListTile(
+                          leading: Icon(Icons.archive_outlined, color: s.accentInkColor),
+                          title: Text('النسخ الاحتياطي', style: TextStyle(color: s.textMainColor, fontFamily: s.fontFamily)),
+                          subtitle: Text('حفظ أو مشاركة نسخة ZIP', style: TextStyle(color: s.textSubColor, fontFamily: s.fontFamily)),
+                          onTap: widget.onOpenBackup,
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       // 1. المظهر والثيم والخطوط (قوائم منسدلة مرتبة)
                       _buildSectionCard(
                         s: s,

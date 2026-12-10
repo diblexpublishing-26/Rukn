@@ -10,7 +10,6 @@ import 'smart_arabic_engine.dart';
 import 'storage_vault.dart';
 import 'editor_screen.dart';
 import 'settings_screen.dart';
-import 'share_card_studio.dart';
 
 class HomeScreen extends StatefulWidget {
   final AppSettingsController settings;
@@ -412,6 +411,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   isChecklist ? '☐ مهمة أو عنصر جديد' : '',
                               category: chosenCategory,
                             );
+                            if (created == null && mounted) {
+                              showRuknToast(context, s, 'تعذر إنشاء الملف أو التحقق منه. راجع المجلد وأذونات الكتابة.', isError: true);
+                            }
                             if (created != null) {
                               RuknNoteFile targetNote = created;
                               if (isChecklist) {
@@ -1815,14 +1817,19 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool saveToDevice,
     required bool shareExternally,
   }) async {
+    if (_isExportingZip) return;
     setState(() => _isExportingZip = true);
     try {
       final msg = await v.exportFullVaultZip(
         saveToDevice: saveToDevice,
         shareExternally: shareExternally,
       );
+      if (mounted && msg != null) {
+        showRuknToast(context, s, msg);
+      }
+    } catch (_) {
       if (mounted) {
-        showRuknToast(context, s, msg ?? 'تم إنشاء النسخة الاحتياطية');
+        showRuknToast(context, s, 'تعذر حفظ النسخة الاحتياطية. تحقق من الوجهة وحاول مجددًا.', isError: true);
       }
     } finally {
       if (mounted) {
@@ -1987,7 +1994,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
 
             // 5. الشريط السفلي الثابت (الأزرار متوسطة تماماً وغير مقصوصة)
-            _buildBottomActionBar(),
+
           ],
         ),
       ),
@@ -2058,6 +2065,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'الإعدادات',
+                    onPressed: _openSettings,
+                    icon: Icon(Icons.settings_outlined, color: s.accentColor),
                   ),
                   // تبديل الوضع الليلي/النهاري السريع
                   RuknSpringButton(
@@ -2408,6 +2420,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         IconButton(
+                          tooltip: 'الإعدادات', onPressed: _openSettings,
+                          icon: Icon(Icons.settings_outlined, color: s.textSubColor, size: 21),
+                        ),
+                        IconButton(
                           tooltip: s.isDarkMode ? 'الوضع النهاري' : 'الوضع الليلي',
                           onPressed: () => s.setDarkMode(!s.isDarkMode),
                           icon: Icon(
@@ -2597,7 +2613,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
 
               // الشريط السفلي البسيط
-              _buildBottomActionBar(),
+
             ],
           ),
         ),
@@ -3005,134 +3021,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildBottomActionBar() {
-    // أثناء ظهور لوحة المفاتيح (مثل البحث) يُخفى الشريط السفلي حتى لا يضيق ويفيض
-    if (MediaQuery.of(context).viewInsets.bottom > 0) {
-      return const SizedBox.shrink();
-    }
-    return Container(
-      decoration: BoxDecoration(
-        color: s.cardColor,
-        border: Border(top: BorderSide(color: s.borderColor)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(s.isDarkMode ? 0.25 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -3),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-          child: Row(
-            children: [
-              // زر الإعدادات (متوسط تماماً)
-              Expanded(
-                child: RuknSpringButton(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      RuknPageRoute(
-                        builder: (_) => RuknSettingsScreen(settings: s, vault: v, onOpenToolbarCustomizer: null),
-                      ),
-                    );
-                  },
-                  child: Container(
-                    height: 46,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: s.bgColor,
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(color: s.borderColor, width: 1.2),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.tune_rounded,
-                          color: s.accentInkColor,
-                          size: 19,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'الإعدادات',
-                          style: TextStyle(
-                            fontFamily: s.fontFamily,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: s.textMainColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              // زر النسخ الاحتياطي (ZIP) - متوسط تماماً داخل الإطار
-              Expanded(
-                child: RuknSpringButton(
-                  onTap: _isExportingZip ? null : _showVaultZipBackupModal,
-                  child: Container(
-                    height: 46,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [s.primaryColor, s.primaryDarkColor],
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
-                      ),
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(
-                        color: s.accentColor.withOpacity(0.55),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_isExportingZip)
-                          const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        else
-                          Icon(
-                            Icons.archive_outlined,
-                            color: s.accentColor,
-                            size: 19,
-                          ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            'نسخ احتياطي (ZIP)',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: s.fontFamily,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  void _openSettings() {
+    Navigator.of(context).push(RuknPageRoute(builder: (_) => RuknSettingsScreen(
+      settings: s, vault: v, onOpenToolbarCustomizer: null,
+      onOpenBackup: _showVaultZipBackupModal,
+    )));
   }
+
 }

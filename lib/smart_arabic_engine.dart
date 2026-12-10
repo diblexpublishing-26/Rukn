@@ -269,8 +269,8 @@ class SmartArabicEngine {
       var cleaned = line.replaceAll(RegExp(r'[ \t]+'), ' ').trim();
 
       // ضبط المسافات قبل وبعد علامات الترقيم العربية والإنجليزية
-      cleaned = cleaned.replaceAll(RegExp(r'\s+([،؛؟.!,:])'), r'$1');
-      cleaned = cleaned.replaceAll(RegExp(r'([،؛؟.!,:])([^\s\d\n\)\]\}»"])'), r'$1 $2');
+      cleaned = cleaned.replaceAllMapped(RegExp(r'\s+([،؛؟.!,:])'), (m) => m.group(1)!);
+      cleaned = cleaned.replaceAllMapped(RegExp(r'([،؛؟.!,:])([^\s\d\n\)\]\}»"])'), (m) => '${m.group(1)} ${m.group(2)}');
 
       if (cleaned.isEmpty) {
         consecutiveBlankLines++;
