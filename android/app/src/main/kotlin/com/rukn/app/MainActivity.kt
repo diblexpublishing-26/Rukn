@@ -585,8 +585,12 @@ class RuknNativeEditorView(
         if (height <= 0) return
         scrollTrack.visibility = if (max > 0) View.VISIBLE else View.INVISIBLE
         if (max <= 0) return
+        // Keep the thumb compact even when content barely exceeds the viewport.
+        // Never exceed the track, including unusually small landscape layouts.
+        val minThumb = (48 * density).toInt().coerceAtMost(height)
+        val maxThumb = (96 * density).toInt().coerceIn(minThumb, height)
         val thumbHeight = (height.toFloat() * textView.height / (textView.height + max))
-            .toInt().coerceIn((48 * density).toInt().coerceAtMost(height), height)
+            .toInt().coerceIn(minThumb, maxThumb)
         val travel = height - thumbHeight
         val y = (travel * textView.scrollY.coerceIn(0, max).toFloat() / max).toInt()
         scrollThumb.layoutParams = FrameLayout.LayoutParams((6 * density).toInt().coerceAtLeast(1), thumbHeight, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = y }
